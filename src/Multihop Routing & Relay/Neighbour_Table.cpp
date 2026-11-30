@@ -1,5 +1,5 @@
 #include "Neighbour_Table.h"
-#include "beacon.h"
+#include "Beacon Management/beacon.h"
 #include "../Core/GPS Management/GPS_Manager.h"
 
 // Private neighbour table.

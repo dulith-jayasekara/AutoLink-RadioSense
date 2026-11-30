@@ -87,13 +87,8 @@ struct BeaconGPSFreshnessInfo
 uint16_t generateSequenceNumber();
 
 void generateBeacon(BeaconPacket &packet);
-
 bool transmitBeacon(BeaconPacket &packet);
-
-bool receiveBeacon(
-    BeaconPacket &packet,
-    BeaconReceptionInfo &receptionInfo
-);
+bool receiveBeacon(BeaconPacket &packet, BeaconReceptionInfo &receptionInfo);
 
 // Validate a decoded beacon before neighbour state is modified. The GPS
 // update mode tells Neighbour_Table how to apply the already-validated fields.

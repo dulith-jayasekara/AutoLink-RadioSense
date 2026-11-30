@@ -11,5 +11,5 @@
 #include "../src/Core/Timestamp Management/Time_Manager.h"
 #include "../src/Hazard Memory Network/Hazard_Record.h"
 #include "../src/Hazard Memory Network/Hazard_Repository.h"
-#include "../src/Multihop Routing & Relay/beacon.h"
+#include "../src/Multihop Routing & Relay/Beacon Management/beacon.h"
 #include "../src/Multihop Routing & Relay/Neighbour_Table.h"
