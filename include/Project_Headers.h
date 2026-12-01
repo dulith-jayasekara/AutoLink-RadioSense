@@ -12,4 +12,4 @@
 #include "../src/Hazard Memory Network/Hazard_Record.h"
 #include "../src/Hazard Memory Network/Hazard_Repository.h"
 #include "../src/Multihop Routing & Relay/Beacon Management/beacon.h"
-#include "../src/Multihop Routing & Relay/Neighbour_Table.h"
+#include "../src/Multihop Routing & Relay/Neighbour Managment/Neighbour_Management.h"
