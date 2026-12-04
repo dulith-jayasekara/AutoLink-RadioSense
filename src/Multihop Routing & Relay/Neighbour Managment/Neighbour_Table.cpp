@@ -35,6 +35,29 @@ namespace
         return -1;
     }
 
+    int FindLeastRecentlyUpdatedSlot()
+    {
+        int oldestIndex = -1;
+        uint32_t oldestAge = 0;
+
+        for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
+        {
+            if (!occupied[i])
+            {
+                continue;
+            }
+
+            const uint32_t age = millis() - neighbourTable[i].lastSeen;
+            if (oldestIndex < 0 || age > oldestAge)
+            {
+                oldestIndex = i;
+                oldestAge = age;
+            }
+        }
+
+        return oldestIndex;
+    }
+
     void ClearSlot(uint8_t index)
     {
         if (index >= MAX_NEIGHBOURS)
@@ -149,13 +172,33 @@ bool addOrUpdateNeighbour(
 
     int index = findNeighbour(nodeID);
     const bool isNew = index < 0;
+    bool replacingOldest = false;
     if (index < 0)
     {
         index = FindFreeSlot();
         if (index < 0)
         {
-            Serial.println("Neighbour table full; rejecting new neighbour.");
-            return false;
+            // The table is at capacity. Replace the occupied entry whose
+            // lastSeen timestamp is the oldest; unsigned millis() subtraction
+            // also preserves this comparison across millis() rollover.
+            index = FindLeastRecentlyUpdatedSlot();
+            if (index < 0)
+            {
+                Serial.println("Neighbour table full; no occupied entry to replace.");
+                return false;
+            }
+
+            Serial.printf(
+                "Neighbour table full; replacing oldest Node ID %02X:%02X:%02X:%02X:%02X:%02X.\n",
+                neighbourTable[index].nodeID[0],
+                neighbourTable[index].nodeID[1],
+                neighbourTable[index].nodeID[2],
+                neighbourTable[index].nodeID[3],
+                neighbourTable[index].nodeID[4],
+                neighbourTable[index].nodeID[5]);
+
+            ClearSlot(index);
+            replacingOldest = true;
         }
 
         NeighbourEntry &entry = neighbourTable[index];
@@ -165,7 +208,10 @@ bool addOrUpdateNeighbour(
         NeighbourManagementInternal::InitializeReceptionStatistics(entry);
         entry.lastSequence = sequence;
         occupied[index] = true;
-        ++neighbourCount;
+        if (!replacingOldest)
+        {
+            ++neighbourCount;
+        }
     }
 
     NeighbourEntry &entry = neighbourTable[index];

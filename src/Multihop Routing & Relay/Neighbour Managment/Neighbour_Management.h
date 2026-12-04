@@ -13,7 +13,11 @@
 #include "Config.h"
 #include "../Beacon Management/beacon.h"
 
-/** Maximum number of neighbours retained in the fixed-size static table. */
+/**
+ * Maximum number of neighbours retained in the fixed-size static table.
+ * When capacity is reached, a new neighbour replaces the entry with the oldest
+ * lastSeen update; there is no first-in-first-out assumption.
+ */
 constexpr uint8_t MAX_NEIGHBOURS = 20;
 
 /** Local reception inactivity interval for connectivity entries, in milliseconds. */
