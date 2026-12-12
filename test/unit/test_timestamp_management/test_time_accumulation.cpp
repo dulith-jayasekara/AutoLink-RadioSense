@@ -1,0 +1,23 @@
+/**
+ * @file test_time_accumulation.cpp
+ * @brief TA-01 through TA-16 monotonic accumulator and precision tests.
+ */
+
+#include "test_time_helpers.h"
+
+void testTA01ZeroElapsed() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225600789ULL,v); }
+void testTA02OneMsElapsed() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(1); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225600790ULL,v); }
+void testTA03NineHundred99Elapsed() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(999); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601788ULL,v); }
+void testTA04Exactly1000Elapsed() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(1000); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601789ULL,v); }
+void testTA05MoreThan1000Elapsed() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(1250); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225602039ULL,v); }
+void testTA06FractionalCarry() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(250); Time_GetCurrentTimestamp(); Time_TestAdvanceMillis(750); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601789ULL,v); }
+void testTA07RepeatedSubSecondRetrieval() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); for(uint32_t i=1;i<=4;i++){Time_TestAdvanceMillis(250);uint64_t v=0;TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v));TEST_ASSERT_EQUAL_UINT64(1767225600789ULL+i*250ULL,v);} }
+void testTA08MultipleSeconds() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(7000); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225607789ULL,v); }
+void testTA09LongIntervalOneCycle() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(123456); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225724245ULL,v); }
+void testTA10RepeatedSecondsPreserveFraction() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(250); TEST_ASSERT_EQUAL_UINT32(1767225600U,Time_GetCurrentTimestamp()); Time_TestAdvanceMillis(250); TEST_ASSERT_EQUAL_UINT32(1767225600U,Time_GetCurrentTimestamp()); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601289ULL,v); }
+void testTA11RepeatedMillisNoLoss() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); uint64_t v=0; for(uint32_t i=1;i<=4;i++){Time_TestAdvanceMillis(250);TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v));TEST_ASSERT_EQUAL_UINT64(1767225600789ULL+i*250ULL,v);} }
+void testTA12AlternatingGetters() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(250); TEST_ASSERT_EQUAL_UINT32(1767225600U,Time_GetCurrentTimestamp()); Time_TestAdvanceMillis(250); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601289ULL,v); }
+void testTA13NoDoubleCounting() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestSetMillis(500); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601289ULL,v); TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225601289ULL,v); }
+void testTA14AdvanceAfterResync() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestAdvanceMillis(1000); TEST_ASSERT_TRUE(Time_Synchronization(1767225610888ULL)); Time_TestAdvanceMillis(250); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225611138ULL,v); }
+void testTA15NeverMovesBackward() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); uint64_t first=0,second=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(first)); Time_TestAdvanceMillis(500); TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(second)); TEST_ASSERT_TRUE(second>=first); }
+void testTA16WallClockIndependent() { TEST_ASSERT_TRUE(Time_Synchronization(1767225600789ULL)); Time_TestSetMillis(1250); uint64_t v=0; TEST_ASSERT_TRUE(Time_GetCurrentTimestampMilliseconds(v)); TEST_ASSERT_EQUAL_UINT64(1767225602039ULL,v); }
