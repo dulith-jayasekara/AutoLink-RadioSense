@@ -1,6 +1,4 @@
 #include "Project_Headers.h"
-#include "Library_Headers.h"
-#include "Config.h"
 
 #define PACKET_INTERVAL 5000
 
@@ -9,7 +7,7 @@
 // AutoLink RadioSense
 // --------------------------------------------------
 
-const char* TEST_MESSAGE = "Hello from AutoLink RadioSense!";
+const char* TEST_MESSAGE = "This is AutoLink RadioSense!";
 unsigned long packetNumber = 0;
 
 void setup()

@@ -1,3 +1,15 @@
 #pragma once
 
-#include "../src/Core/LoRa_Manager.h"
+#include "../src/Core/LoRa Management/LoRa_Manager.h"
+#include "../src/Core/WiFi Management/Wifi_Manager.h"
+#include "../src/Core/Captive Portal/Captive_Portal.h"
+#include "../src/Core/Captive Portal/Portal_Request_Handlers.h"
+#include "../src/Core/Captive Portal/Portal_Location_Page.h"
+#include "../src/Core/Captive Portal/Portal_Landing_Page.h"
+#include "../src/Core/Captive Portal/PortalTlsCertificate.h"
+#include "../src/Core/GPS Management/GPS_Manager.h"
+#include "../src/Core/Timestamp Management/Time_Manager.h"
+#include "../src/Hazard Memory Network/Hazard_Record.h"
+#include "../src/Hazard Memory Network/Hazard_Repository.h"
+#include "../src/Multihop Routing & Relay/Beacon Management/beacon.h"
+#include "../src/Multihop Routing & Relay/Neighbour Managment/Neighbour_Management.h"
