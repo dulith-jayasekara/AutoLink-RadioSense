@@ -1,15 +1,17 @@
 {
   "expo": {
-    "name": "mobile-app",
-    "slug": "mobile-app",
+    "name": "AutoLink RadioSense",
+    "slug": "autolink-radiosense",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "autolink",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.duliths.autolinkradiosense",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +22,20 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2962c3ae-6e61-47db-aafd-784a59a1ddc6"
+      }
+    },
+    "owner": "duliths-team"
   }
 }
