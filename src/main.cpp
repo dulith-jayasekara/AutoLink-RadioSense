@@ -72,8 +72,7 @@ void loop() {
     bool speedAvailable = localSnapshot.speedAvailable;
     if (speedAvailable)
     {
-        const double encodedSpeed =
-            localSnapshot.speedMetersPerSecond * 100.0;
+        const double encodedSpeed = localSnapshot.speedMetersPerSecond * 100.0;
         if (isfinite(encodedSpeed) &&
             encodedSpeed >= 0.0 &&
             encodedSpeed < static_cast<double>(GPS_SPEED_UNAVAILABLE))
