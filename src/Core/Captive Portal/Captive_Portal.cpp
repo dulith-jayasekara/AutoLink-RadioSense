@@ -7,6 +7,17 @@
 
 #include "Captive_Portal.h"
 
+#include <Arduino.h>
+#include <DNSServer.h>
+#include <ESPWebServer.hpp>
+#include <ESPWebServerSecure.hpp>
+#include <WiFi.h>
+
+#include "Config.h"
+#include "Portal_Landing_Page.h"
+#include "Portal_Request_Handlers.h"
+#include "PortalTlsCertificate.h"
+
 namespace
 {
     // Communication infrastructure owned by this module.

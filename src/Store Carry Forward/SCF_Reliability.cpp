@@ -1,7 +1,5 @@
 #include "SCF_Reliability.h"
 
-#include <stdint.h>
-
 namespace scf
 {
 Reliability::Reliability(uint8_t maxRetransmissions, uint32_t ackTimeoutMs)

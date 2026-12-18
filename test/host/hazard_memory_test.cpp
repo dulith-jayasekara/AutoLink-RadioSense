@@ -1,4 +1,9 @@
-#include "Hazard_Repository.h"
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+
+#include "../../src/Hazard Memory Network/Hazard_Repository.h"
 
 namespace
 {

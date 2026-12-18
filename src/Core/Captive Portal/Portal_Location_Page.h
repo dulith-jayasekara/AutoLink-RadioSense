@@ -7,9 +7,7 @@
 
 #pragma once
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
+#include <Arduino.h>
 
 static const char LOCATION_PAGE[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>

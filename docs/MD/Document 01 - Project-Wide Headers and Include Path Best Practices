@@ -402,42 +402,11 @@ The goal is to express the logical relationship between modules rather than manu
 
 ---
 
-# 13. Avoiding a "Universal Header"
+# 13. Avoiding a Universal Header
 
-It may be tempting to create one header such as:
+A single project-wide header that includes every module may appear convenient, but it creates unnecessary dependencies and makes modules rely on indirect declarations.
 
-```text
-include/
-└── Project_Headers.h
-```
-
-and place every project header inside it:
-
-```cpp
-#include "Project_Headers.h"
-```
-
-Although this can work, it is generally not recommended for a growing project.
-
-For example:
-
-```cpp
-#include "Project_Headers.h"
-```
-
-could eventually include:
-
-```cpp
-#include "../src/Core/LoRa_Manager.h"
-#include "../src/Beacon_Management/Beacon_Manager.h"
-#include "../src/Neighbour_Management/Neighbour_Manager.h"
-#include "../src/Link_Quality/Link_Quality_Manager.h"
-#include "../src/Multihop_Forwarding/Routing_Manager.h"
-```
-
-This creates unnecessary dependencies.
-
-A module should normally include only the headers it actually needs.
+A module should include only the headers that define the interfaces and types it actually uses. Keep implementation-specific dependencies in source files whenever possible, and expose only the minimum required types in public headers.
 
 For example:
 

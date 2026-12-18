@@ -9,8 +9,8 @@
 
 #pragma once
 
-#include "Library_Headers.h"
-#include "Config.h"
+#include <stdint.h>
+
 #include "../Beacon Management/beacon.h"
 
 /**

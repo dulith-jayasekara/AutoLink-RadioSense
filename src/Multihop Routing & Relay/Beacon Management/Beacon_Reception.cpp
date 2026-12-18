@@ -1,5 +1,13 @@
 #include "beacon.h"
-#include "Project_Headers.h"
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <string.h>
+
+#include "Config.h"
+#include "../../Core/GPS Management/GPS_Manager.h"
+#include "../../Core/Timestamp Management/Time_Manager.h"
+#include "../Neighbour Managment/Neighbour_Management.h"
 
 namespace
 {

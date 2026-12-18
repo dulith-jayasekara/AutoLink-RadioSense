@@ -7,6 +7,11 @@
 
 #include "GPS_Manager.h"
 
+#include <math.h>
+
+#include "Config.h"
+#include "../Timestamp Management/Time_Manager.h"
+
 namespace
 {
     GPSMeasurementSnapshot latestSnapshot = {};

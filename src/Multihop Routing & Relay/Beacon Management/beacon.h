@@ -2,7 +2,7 @@
 #ifndef BEACON_H
 #define BEACON_H
 
-#include "Library_Headers.h"
+#include <stdint.h>
 
 // Beacon validation's GPS decision, passed to Neighbour_Table for storage.
 enum class BeaconGPSUpdate : uint8_t
@@ -12,8 +12,6 @@ enum class BeaconGPSUpdate : uint8_t
     Preserve,
     Invalidate
 };
-
-#include "Config.h"
 
 // ---------------------------------------------------------
 // BEACON PACKET CONFIGURATION

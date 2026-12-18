@@ -7,6 +7,12 @@
  */
 
 #include "Neighbour_Management.h"
+
+#include <Arduino.h>
+#include <math.h>
+#include <string.h>
+
+#include "Config.h"
 #include "../../Core/GPS Management/GPS_Manager.h"
 
 /** Fixed neighbour storage. External modules cannot access this array directly. */

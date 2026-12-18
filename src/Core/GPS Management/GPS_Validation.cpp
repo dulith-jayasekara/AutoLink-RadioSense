@@ -7,8 +7,13 @@
 
 #include "GPS_Manager.h"
 
+#include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdlib.h>
+
+#include "Config.h"
+#include "../Timestamp Management/Time_Manager.h"
 
 GPS_ParseResult GPS_ParseFiniteDouble(const String &text, double &value)
 {
