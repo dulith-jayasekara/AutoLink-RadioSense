@@ -1,57 +1,39 @@
-AutoLink-RadioSense/
-│
-├── platformio.ini
-├── README.md
-│
-├── include/
-│   ├── Config.h
-│   └── SystemConfig.h
-│
-├── src/
-│   └── main.cpp
-│
-├── lib/
-│
-│   ├── System/
-│   │   ├── System.cpp
-│   │   └── System.h
-│   │
-│   ├── LoRaCommunication/
-│   │   ├── LoRaCommunication.cpp
-│   │   └── LoRaCommunication.h
-│   │
-│   ├── BeaconManagement/
-│   │   ├── BeaconManagement.cpp
-│   │   └── BeaconManagement.h
-│   │
-│   ├── NeighborManagement/
-│   │   ├── NeighborManagement.cpp
-│   │   └── NeighborManagement.h
-│   │
-│   ├── GPS/
-│   │   ├── GPS.cpp
-│   │   └── GPS.h
-│   │
-│   ├── Routing/
-│   │   ├── Routing.cpp
-│   │   └── Routing.h
-│   │
-│   ├── RelaySelection/
-│   │   ├── RelaySelection.cpp
-│   │   └── RelaySelection.h
-│   │
-│   └── HazardManagement/
-│       ├── HazardManagement.cpp
-│       └── HazardManagement.h
-│
-├── test/
-│   │
-│   ├── test_beacon/
-│   ├── test_lora/
-│   ├── test_routing/
-│   └── ...
-│
-└── docs/
-    ├── architecture/
-    ├── protocol/
-    └── testing/
+﻿AutoLink-RadioSense/
+|-- platformio.ini                 Production and raw radio test environments
+|-- include/                       Project-wide headers and configuration
+|-- lib/LoRa/                      Local LoRa library
+|-- src/                           Shared production firmware
+|   |-- main.cpp
+|   |-- Core/
+|   |-- Hazard Memory Network/
+|   |-- Multihop Routing & Relay/
+|   |-- Route Aware Hazards Filtering/
+|   `-- Store Carry Forward/
+|-- test/
+|   |-- README                     Test categories and build entry points
+|   |-- unit/                      Host tests and SCF simulations
+|   |-- system/                    Raw TX, RX and combined tests with logs
+|   `-- embedded/                  Standalone ESP32 PlatformIO projects
+|       |-- README.md              Project index
+|       |-- beacon_compat_receiver/
+|       |-- lora_receiver/
+|       |-- lora_scf_buffer_test/
+|       |-- scf/
+|       |-- scf_lifecycle_demo/
+|       |-- scf_native_data/
+|       |-- scf_beacon_forwarder/   Node B
+|       |   |-- platformio.ini
+|       |   |-- extra_sources.py
+|       |   |-- README.md
+|       |   |-- include/ForwardingDiagnostic.h
+|       |   |-- src/Node_B_forwarder.cpp
+|       |   |-- src/production_duplicate_tracker.cpp
+|       |   `-- archive/            Previous files, excluded from builds
+|       `-- scf_forwarded_receiver/ Node C
+`-- docs/
+    |-- DOCX/
+    `-- TXT/
+
+Build production or raw tests from the root platformio.ini.
+Build hardware diagnostics using: pio run -d test/embedded/<project>
+Generated .pio directories are build output, not application source.

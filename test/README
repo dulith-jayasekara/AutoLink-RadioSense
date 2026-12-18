@@ -1,11 +1,31 @@
+# Tests (`test`)
 
-This directory is intended for PlatformIO Test Runner and project tests.
+The `test` directory contains host tests and hardware diagnostics for AutoLink RadioSense.
 
-Unit Testing is a software testing method by which individual units of
-source code, sets of one or more MCU program modules together with associated
-control data, usage procedures, and operating procedures, are tested to
-determine whether they are fit for use. Unit testing finds problems early
-in the development cycle.
+## Where to work
 
-More information about PlatformIO Unit Testing:
-- https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
+| Directory | Purpose | Build configuration |
+| --- | --- | --- |
+| `unit/` | Host-side component tests and simulations | See local READMEs |
+| `system/` | Raw transmission/reception firmware and captured logs | Repository root `platformio.ini`: `raw_tx`, `raw_rx`, `raw_tx_rx` |
+| `embedded/` | Standalone ESP32 diagnostic projects | Each project's own `platformio.ini` |
+
+See [embedded project guide](embedded/README.md) for the hardware project list.
+Node B's active application is `embedded/scf_beacon_forwarder/src/Node_B_forwarder.cpp`.
+
+Testing is used to verify the correctness and reliability of individual software components and algorithms before they are integrated into the complete ESP32 application.
+
+Tests may be developed for components such as:
+
+* Beacon packet creation and parsing
+* Neighbour table management
+* Link quality calculations
+* Geographic progress calculations
+* Directional relevance calculations
+* Relay selection
+* Multi-hop forwarding logic
+* Other routing and communication algorithms
+
+The tests help identify software defects early and provide confidence that individual components behave according to their intended design.
+
+Testing is managed using PlatformIO's testing framework where applicable.
