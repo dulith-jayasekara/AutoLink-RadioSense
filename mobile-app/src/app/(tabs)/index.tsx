@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, Text, View } from 'react-native';
-import { Card, Header, IconButton, Screen, StatusBadge } from '../../components';
+import { useState } from 'react';
+import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { IconButton, Screen } from '../../components';
+import { getSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
 import { useTheme } from '../../theme';
 
 const shortcuts = [
@@ -18,28 +20,57 @@ const shortcuts = [
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const [selfNodeName, setSelfNodeName] = useState(getSelfNodeName());
+  const [editingSelfNode, setEditingSelfNode] = useState(false);
+  const [editedName, setEditedName] = useState(selfNodeName);
+  const [nameError, setNameError] = useState('');
+
+  function openNameEditor() {
+    setEditedName(selfNodeName);
+    setNameError('');
+    setEditingSelfNode(true);
+  }
+
+  function saveName() {
+    if (!/^[A-Za-z0-9]{2,8}$/.test(editedName)) {
+      setNameError('Use 2 to 8 letters or numbers. Spaces and symbols are not allowed.');
+      return;
+    }
+
+    saveSelfNodeName(editedName);
+    setSelfNodeName(editedName);
+    setEditingSelfNode(false);
+  }
+
   return (
     <Screen>
-      <Header
-        title="Good morning"
-        subtitle="AutoLink RadioSense"
-        right={<IconButton name="notifications-outline" badge onPress={() => router.push('/hazards')} />}
-      />
-      <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
-        <Card style={{ backgroundColor: colors.primary, borderColor: colors.primary }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View>
-              <Text style={{ color: '#DDEFF5', fontSize: 12, fontWeight: '700' }}>VEHICLE STATUS</Text>
-              <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 7 }}>Ready to travel</Text>
-            </View>
-            <StatusBadge label="CONNECTED" tone="success" />
-          </View>
-          <View style={{ flexDirection: 'row', marginTop: 18, gap: 24 }}>
-            <View><Text style={{ color: '#CBE8F0', fontSize: 11 }}>Speed</Text><Text style={{ color: '#FFFFFF', fontWeight: '800', marginTop: 3 }}>42 km/h</Text></View>
-            <View><Text style={{ color: '#CBE8F0', fontSize: 11 }}>Heading</Text><Text style={{ color: '#FFFFFF', fontWeight: '800', marginTop: 3 }}>NE</Text></View>
-            <View><Text style={{ color: '#CBE8F0', fontSize: 11 }}>Nodes</Text><Text style={{ color: '#FFFFFF', fontWeight: '800', marginTop: 3 }}>3 active</Text></View>
-          </View>
-        </Card>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Edit self node name ${selfNodeName}`}
+          onPress={openNameEditor}
+          style={{ flex: 1, minWidth: 0, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+        >
+          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>{selfNodeName}</Text>
+        </Pressable>
+        <View
+          accessibilityLabel="LoRa connection status: demo online"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 32, borderRadius: 16, backgroundColor: colors.successSoft }}
+        >
+          <Ionicons name="radio-outline" size={14} color={colors.success} />
+          <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>LoRa · Demo online</Text>
+        </View>
+        <IconButton name="notifications-outline" badge onPress={() => router.push('/hazards')} />
+      </View>
+      <View style={{ paddingHorizontal: 20, marginTop: 4, marginBottom: 10 }}>
+        <View style={{ width: '100%', aspectRatio: 2092 / 752, borderRadius: 18, overflow: 'hidden' }}>
+          <Image
+            source={require('../../../assets/images/autolink-banner-jungle.png')}
+            accessibilityLabel="AutoLink RadioSense jungle banner"
+            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
+          />
+        </View>
       </View>
       {['Device Status', 'Network Information', 'Driver Actions'].map((group) => (
         <View key={group} style={{ paddingHorizontal: 20, marginBottom: 16 }}>
@@ -76,6 +107,39 @@ export default function HomeScreen() {
           </View>
         </View>
       ))}
+      <Modal visible={editingSelfNode} transparent animationType="fade" onRequestClose={() => setEditingSelfNode(false)}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
+          <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 18 }}>
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>Self node name</Text>
+            <TextInput
+              accessibilityLabel="Custom self node name"
+              value={editedName}
+              onChangeText={(value) => {
+                setEditedName(value);
+                setNameError('');
+              }}
+              autoCorrect={false}
+              autoCapitalize="characters"
+              maxLength={8}
+              placeholder="2-8 letters or numbers"
+              placeholderTextColor={colors.textMuted}
+              style={{ minHeight: 48, borderWidth: 1, borderColor: nameError ? colors.danger : colors.border, borderRadius: 12, paddingHorizontal: 12, marginTop: 16, color: colors.text }}
+            />
+            {nameError ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 12, marginTop: 7 }}>{nameError}</Text> : null}
+            <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 8 }}>
+              Use 2-8 alphanumeric characters. The name is for local display only.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
+              <Pressable onPress={() => setEditingSelfNode(false)} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.text, fontWeight: '800' }}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={saveName} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save name</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
