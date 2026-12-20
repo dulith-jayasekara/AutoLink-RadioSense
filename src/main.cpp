@@ -1,3 +1,6 @@
+#include "Project_Headers.h"
+// Route-aware hazard filtering (individual component, see "Route Aware Hazards Filtering" folder)
+#include "Route Aware Hazards Filtering/RouteAware.h"
 #include <Arduino.h>
 #include <math.h>
 
@@ -32,6 +35,9 @@ void setup()
     // Initialize Wi-Fi connectivity
     WiFi_Initialization();
     CaptivePortal_Initialization();
+
+    // Route-aware hazard filtering: load the stored route and print its information.
+    RouteAware_Init();
 
     // Temporary first-step demonstration: store and retrieve one RAM record.
     const HazardRecord sampleHazard = {
@@ -73,6 +79,16 @@ void loop() {
     // location is available to the next scheduled transmission.
     CaptivePortal_HandleClient();
     GPS_UpdateFreshness();
+    // Route-aware hazard filtering:
+    // 1) RouteAware_Loop() drives the simulated vehicle (only when the simulation is switched on).
+    // 2) The current GPS position (received from the phone) is given to the module, which
+    //    matches it to the route and updates the approaching / receding result.
+    RouteAware_Loop();
+    double routeLat = 0.0, routeLon = 0.0;
+    if (GPS_GetLocation(routeLat, routeLon))
+    {
+        RouteAware_Update(routeLat, routeLon);
+    }
 
     // Expire entries even when no new beacons arrive.
     removeExpiredNeighbours();
