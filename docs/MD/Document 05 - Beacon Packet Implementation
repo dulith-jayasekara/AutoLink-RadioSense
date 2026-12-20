@@ -335,17 +335,9 @@ The include guard prevents the header from being processed repeatedly within the
 
 Without it, repeated inclusion could lead to duplicate declaration problems.
 
-### 5.3 Library headers
+### 5.3 Direct dependencies
 
-```cpp
-#include "Library_Headers.h"
-```
-
-This includes the project's shared library headers. The shared header must provide the necessary declarations for the types and functions used by `beacon.h` and `beacon.cpp`.
-
-Depending on the project's existing definitions, these include the fixed-width integer types, `size_t`, the Arduino `Serial` interface, the Wi-Fi interface, and the LoRa library.
-
-The exact contents of `Library_Headers.h` should be checked to ensure that these dependencies are available.
+Include the declarations required by the beacon interface in its module header, and include implementation-only dependencies in the corresponding source files. These may include fixed-width integer types, `size_t`, Arduino serial support, Wi-Fi, and the LoRa library, depending on which declarations are exposed by the interface.
 
 ### 5.4 Configuration constants
 
@@ -832,7 +824,7 @@ The implementation relies on:
 - ESP32 Wi-Fi support for retrieving the MAC address.
 - The Sandeep Mistry LoRa library for packet transmission and reception.
 - Standard integer types and `size_t`.
-- The project-wide declarations provided by `Library_Headers.h`.
+- The direct declarations and library interfaces required by Beacon Management.
 
 The build configuration must ensure that `beacon.cpp` is included in the selected PlatformIO environment and that the required library declarations are available.
 

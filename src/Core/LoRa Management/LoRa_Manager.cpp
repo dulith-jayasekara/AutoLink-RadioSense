@@ -1,5 +1,9 @@
 #include "LoRa_Manager.h"
 
+#include <Arduino.h>
+#include <LoRa.h>
+#include <SPI.h>
+
 void LoRa_Initialization()
 {
     int attempts = 0;

@@ -1,9 +1,11 @@
 #ifndef WIFI_MANAGER_H
 #define WIFI_MANAGER_H
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
+#include <Arduino.h>
+
 #include "Config.h"
+
+extern String NODE_ID;
 
 #define WIFI_SSID "AUTOLINK-WIFI-" NODE_NO
 #define WIFI_PASSWORD "AutoLink123"

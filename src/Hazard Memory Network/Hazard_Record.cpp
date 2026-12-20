@@ -1,5 +1,7 @@
 #include "Hazard_Record.h"
 
+#include <cmath>
+
 
 bool isValidHazardRecord(const HazardRecord &record)
 {

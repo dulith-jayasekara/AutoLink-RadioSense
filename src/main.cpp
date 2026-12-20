@@ -1,6 +1,18 @@
 #include "Project_Headers.h"
 // Route-aware hazard filtering (individual component, see "Route Aware Hazards Filtering" folder)
 #include "Route Aware Hazards Filtering/RouteAware.h"
+#include <Arduino.h>
+#include <math.h>
+
+#include "../include/Config.h"
+#include "Core/Captive Portal/Captive_Portal.h"
+#include "Core/GPS Management/GPS_Manager.h"
+#include "Core/LoRa Management/LoRa_Manager.h"
+#include "Core/Timestamp Management/Time_Manager.h"
+#include "Core/WiFi Management/Wifi_Manager.h"
+#include "Hazard Memory Network/Hazard_Repository.h"
+#include "Multihop Routing & Relay/Beacon Management/beacon.h"
+#include "Multihop Routing & Relay/Neighbour Managment/Neighbour_Management.h"
 
 HazardRepository hazardRepository;
 
@@ -87,8 +99,7 @@ void loop() {
     bool speedAvailable = localSnapshot.speedAvailable;
     if (speedAvailable)
     {
-        const double encodedSpeed =
-            localSnapshot.speedMetersPerSecond * 100.0;
+        const double encodedSpeed = localSnapshot.speedMetersPerSecond * 100.0;
         if (isfinite(encodedSpeed) &&
             encodedSpeed >= 0.0 &&
             encodedSpeed < static_cast<double>(GPS_SPEED_UNAVAILABLE))

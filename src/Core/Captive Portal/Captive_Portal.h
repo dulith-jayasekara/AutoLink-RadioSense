@@ -8,10 +8,6 @@
 #ifndef CAPTIVE_PORTAL_H
 #define CAPTIVE_PORTAL_H
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
-
 // Initialize the DNS, HTTP, and HTTPS portal infrastructure.
 void CaptivePortal_Initialization();
 

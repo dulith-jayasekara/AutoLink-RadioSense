@@ -1,5 +1,10 @@
 #include "beacon.h"
-#include "Project_Headers.h"
+
+#include <Arduino.h>
+#include <LoRa.h>
+#include <stddef.h>
+
+#include "Config.h"
 
 namespace
 {

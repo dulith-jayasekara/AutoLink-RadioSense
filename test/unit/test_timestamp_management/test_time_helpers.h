@@ -7,7 +7,8 @@
 #define TEST_TIME_HELPERS_H
 
 #include <unity.h>
-#include "Project_Headers.h"
+
+#include "../../../src/Core/Timestamp Management/Time_Manager.h"
 #include "mocks/Time_Test_Dependencies.h"
 
 constexpr uint64_t TEST_MIN_TIMESTAMP_MS = 1577836800000ULL;

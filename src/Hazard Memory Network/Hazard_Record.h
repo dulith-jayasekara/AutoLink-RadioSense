@@ -1,7 +1,6 @@
 #pragma once
 
-#include "Library_Headers.h"
-#include "Config.h"
+#include <stdint.h>
 
 enum class HazardType : uint8_t
 {

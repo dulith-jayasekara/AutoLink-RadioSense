@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Library_Headers.h"
+#include <stdint.h>
 
 //#define NODE_NO "001"
 #define NODE_NO "002"
@@ -51,5 +51,3 @@ static_assert(GPS_SPEED_FRESH_MS > 0 && GPS_SPEED_FRESH_MS < GPS_SPEED_EXPIRE_MS
 static_assert(GPS_SPEED_FRESH_MS < GPS_ZERO_SPEED_EXPIRE_MS, "GPS zero-speed expiration must exceed its freshness threshold");
 static_assert(GPS_HEADING_FRESH_MS > 0 && GPS_HEADING_FRESH_MS < GPS_HEADING_EXPIRE_MS,  "GPS heading thresholds are invalid");
 static_assert(GPS_POSITION_FALLBACK_SPEED_MPS > 0.0, "GPS position fallback speed must be positive");
-
-extern String NODE_ID;
