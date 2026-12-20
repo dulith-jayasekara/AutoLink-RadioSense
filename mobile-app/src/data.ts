@@ -17,8 +17,87 @@ export const hazards: Hazard[] = [
   { id: 'HZ-2381', category: 'Slippery road', severity: 'Medium', location: 'A1 - 12.1 km', time: 'Yesterday, 12:10', origin: 'NODE-D32', status: 'Relayed', description: 'Wet surface and reduced traction reported by multiple nodes.' },
 ];
 
-export const neighbours = [
-  { mac: 'A4:C1:38:9F:20:E1', name: 'Node Kandy 04', distance: '180 m', rssi: '-62 dBm', snr: '9.2 dB', speed: '42 km/h', heading: 'NE', active: true },
-  { mac: 'A4:C1:38:72:AB:19', name: 'Node Colombo 12', distance: '420 m', rssi: '-71 dBm', snr: '7.8 dB', speed: '36 km/h', heading: 'N', active: true },
-  { mac: 'A4:C1:38:33:10:7C', name: 'Node Galle 02', distance: '1.2 km', rssi: '-84 dBm', snr: '5.1 dB', speed: '28 km/h', heading: 'SW', active: false },
+export type NeighbourEntry = {
+  nodeID: [number, number, number, number, number, number];
+  defaultName: string;
+  lastSeen: number;
+  RSSI: number;
+  SNR: number;
+  latitude: number;
+  longitude: number;
+  heading: number;
+  speed: number;
+  timestamp: number;
+  lastGpsMeasurementTimestamp: number;
+  displacement: number;
+  lastSequence: number;
+  packetsReceived: number;
+  packetsLost: number;
+  pdr: number;
+  pdrAvailable: boolean;
+};
+
+export const neighbourSampleLoadedAt = Date.now();
+const sampleGpsTimestamp = Math.floor(neighbourSampleLoadedAt / 1000);
+
+// Sample-only receipt times use epoch milliseconds for a live relative-age display.
+// Firmware lastSeen is uptime-based and needs a live-source adapter to convert.
+export const neighbours: NeighbourEntry[] = [
+  {
+    nodeID: [0xA4, 0xC1, 0x38, 0x9F, 0x20, 0xE1],
+    defaultName: 'Node001',
+    lastSeen: neighbourSampleLoadedAt - 7_000,
+    RSSI: -62,
+    SNR: 9.2,
+    latitude: 72_906_000,
+    longitude: 806_337_000,
+    heading: 42,
+    speed: 1_167,
+    timestamp: sampleGpsTimestamp - 12,
+    lastGpsMeasurementTimestamp: sampleGpsTimestamp - 12,
+    displacement: 180.2,
+    lastSequence: 248,
+    packetsReceived: 1_284,
+    packetsLost: 23,
+    pdr: 98.2,
+    pdrAvailable: true,
+  },
+  {
+    nodeID: [0xA4, 0xC1, 0x38, 0x72, 0xAB, 0x19],
+    defaultName: 'Node002',
+    lastSeen: neighbourSampleLoadedAt - 42_000,
+    RSSI: -71,
+    SNR: 7.8,
+    latitude: 69_270_790,
+    longitude: 798_612_440,
+    heading: 0,
+    speed: 1_000,
+    timestamp: sampleGpsTimestamp - 54,
+    lastGpsMeasurementTimestamp: sampleGpsTimestamp - 54,
+    displacement: 420.7,
+    lastSequence: 92,
+    packetsReceived: 843,
+    packetsLost: 12,
+    pdr: 98.6,
+    pdrAvailable: true,
+  },
+  {
+    nodeID: [0xA4, 0xC1, 0x38, 0x33, 0x10, 0x7C],
+    defaultName: 'Node003',
+    lastSeen: neighbourSampleLoadedAt - 185_000,
+    RSSI: -84,
+    SNR: 5.1,
+    latitude: -2_147_483_648,
+    longitude: -2_147_483_648,
+    heading: 65_535,
+    speed: 65_535,
+    timestamp: 4_294_967_295,
+    lastGpsMeasurementTimestamp: sampleGpsTimestamp - 240,
+    displacement: Number.NaN,
+    lastSequence: 39,
+    packetsReceived: 39,
+    packetsLost: 4,
+    pdr: 0,
+    pdrAvailable: false,
+  },
 ];

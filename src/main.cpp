@@ -1,4 +1,3 @@
-#include "Project_Headers.h"
 // Route-aware hazard filtering (individual component, see "Route Aware Hazards Filtering" folder)
 #include "Route Aware Hazards Filtering/RouteAware.h"
 #include <Arduino.h>
