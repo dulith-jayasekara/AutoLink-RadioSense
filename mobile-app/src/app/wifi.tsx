@@ -1,2 +1,5 @@
-import { StatusScreen } from '../statusScreens';
-export default function WiFiStatus() { return <StatusScreen title="WiFi Status" kind="wifi" />; }
+import { WifiInfoScreen } from '../wifi/WifiInfoScreen';
+
+export default function WiFiStatus() {
+  return <WifiInfoScreen />;
+}

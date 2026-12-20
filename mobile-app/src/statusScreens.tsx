@@ -4,15 +4,11 @@ import { Pressable, Text, View } from 'react-native';
 import { Card, Header, Row, Screen, StatusBadge } from './components';
 import { useTheme } from './theme';
 
-export function StatusScreen({ title, kind }: { title: string; kind: 'lora' | 'wifi' | 'gps' | 'battery' }) {
+export function StatusScreen({ title, kind }: { title: string; kind: 'lora' | 'gps' | 'battery' }) {
   const { colors } = useTheme();
   const lora = [
     ['Frequency', '433 MHz'], ['Spreading Factor', 'SF7'], ['Bandwidth', '125 kHz'], ['Coding Rate', '4/5'],
     ['Transmission Power', '17 dBm'], ['Sync Word', '0x12'], ['Preamble Length', '8'], ['CRC', 'Enabled'],
-  ];
-  const wifi = [
-    ['ESP32 SSID', 'AutoLink-Kandy'], ['WiFi MAC', 'A4:C1:38:9F:20:E1'], ['Phone IP', '192.168.4.2'],
-    ['ESP32 IP', '192.168.4.1'], ['Link speed', '72 Mbps'], ['Signal strength', '-62 dBm'], ['Duration', '00:24:18'],
   ];
   const gps = [
     ['Latitude', '6.927079'], ['Longitude', '79.861244'], ['Speed', '42 km/h'], ['Heading', 'NE'],
@@ -22,8 +18,8 @@ export function StatusScreen({ title, kind }: { title: string; kind: 'lora' | 'w
     ['Battery percentage', 'Unavailable'], ['Battery voltage', 'Unavailable'], ['Current consumption', 'Unavailable'],
     ['Charging status', 'Unavailable'], ['Battery health', 'Demo state'],
   ];
-  const rows = kind === 'lora' ? lora : kind === 'wifi' ? wifi : kind === 'gps' ? gps : battery;
-  const icon = kind === 'lora' ? 'radio-outline' : kind === 'wifi' ? 'wifi-outline' : kind === 'gps' ? 'navigate-outline' : 'battery-half-outline';
+  const rows = kind === 'lora' ? lora : kind === 'gps' ? gps : battery;
+  const icon = kind === 'lora' ? 'radio-outline' : kind === 'gps' ? 'navigate-outline' : 'battery-half-outline';
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
@@ -31,7 +27,6 @@ export function StatusScreen({ title, kind }: { title: string; kind: 'lora' | 'w
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }} />
-        {kind === 'wifi' ? <Pressable onPress={() => router.push('/connection')}><Text style={{ color: colors.primary, fontWeight: '800', fontSize: 13 }}>Setup</Text></Pressable> : null}
       </View>
       <Header title={title} subtitle={kind === 'battery' ? 'Representative demo state' : 'Sample display values'} />
       <View style={{ paddingHorizontal: 20, gap: 12 }}>

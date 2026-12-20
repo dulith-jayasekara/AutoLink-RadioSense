@@ -6,3 +6,9 @@
 /logs/
 .task-tools/
 .secrets/
+
+# Android generated build artifacts
+**/android/build/
+**/.gradle/
+**/android/.cxx/
+**/android/.externalNativeBuild/
