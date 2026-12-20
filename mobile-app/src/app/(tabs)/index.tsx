@@ -13,6 +13,7 @@ const shortcuts = [
   { title: 'Hazard Database', subtitle: '12 saved records', icon: 'albums-outline' as const, route: '/(tabs)/hazards', group: 'Network Information' },
   { title: 'Report Hazard', subtitle: 'Create road alert', icon: 'warning-outline' as const, route: '/report-hazard', group: 'Driver Actions', accent: true },
   { title: 'Report SOS', subtitle: 'Emergency alert', icon: 'alert-circle-outline' as const, route: '/report-sos', group: 'Driver Actions', danger: true },
+  { title: 'SOS Alerts', subtitle: 'View ongoing requests', icon: 'notifications-outline' as const, route: '/sos-alerts', group: 'Driver Actions' },
 ];
 
 export default function HomeScreen() {

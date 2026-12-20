@@ -1,6 +1,6 @@
 #include "SCF_LoRa_Port.h"
 
-#include "../../include/Library_Headers.h"
+#include <LoRa.h>
 
 namespace scf
 {

@@ -7,9 +7,8 @@
 #ifndef TIME_MANAGER_H
 #define TIME_MANAGER_H
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
+#include <Arduino.h>
+#include <stdint.h>
 
 // Parse an unsigned decimal Unix timestamp in milliseconds.
 bool Time_ParsePhoneTimestamp(

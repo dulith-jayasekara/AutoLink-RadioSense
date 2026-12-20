@@ -7,6 +7,17 @@
 
 #include "Portal_Request_Handlers.h"
 
+#include <Arduino.h>
+#include <ESPWebServer.hpp>
+#include <ESPWebServerSecure.hpp>
+#include <WiFi.h>
+
+#include "../GPS Management/GPS_Manager.h"
+#include "Portal_Landing_Page.h"
+#include "Portal_Location_Page.h"
+#include "PortalTlsCertificate.h"
+#include "../Timestamp Management/Time_Manager.h"
+
 // Serve the HTTPS location page.
 void HandleRoot()
 {

@@ -6,6 +6,10 @@
  */
 
 #include "Neighbour_Management.h"
+
+#include <math.h>
+
+#include "Config.h"
 #include "../../Core/GPS Management/GPS_Manager.h"
 #include "../../Core/Timestamp Management/Time_Manager.h"
 

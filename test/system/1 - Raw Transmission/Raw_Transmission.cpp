@@ -1,4 +1,8 @@
-#include "Project_Headers.h"
+#include <Arduino.h>
+#include <LoRa.h>
+
+#include "../../../include/Config.h"
+#include "../../../src/Core/LoRa Management/LoRa_Manager.h"
 
 #define PACKET_INTERVAL 5000
 

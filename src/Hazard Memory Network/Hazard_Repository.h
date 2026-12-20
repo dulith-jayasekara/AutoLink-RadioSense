@@ -1,8 +1,7 @@
 #pragma once
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
+#include <stddef.h>
+
 #include "Hazard_Record.h"
 
 class HazardRepository

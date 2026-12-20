@@ -1,6 +1,8 @@
 #include "Wifi_Manager.h"
 
-// Single storage for the project-wide identifier declared in Config.h.
+#include <WiFi.h>
+
+// Single storage for the project-wide identifier declared in this module's header.
 String NODE_ID;
 
 void WiFi_Initialization()

@@ -8,9 +8,8 @@
 #ifndef GPS_MANAGER_H
 #define GPS_MANAGER_H
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
+#include <Arduino.h>
+#include <stdint.h>
 
 // Result of processing one submitted GPS fix.
 enum GPS_ProcessResult

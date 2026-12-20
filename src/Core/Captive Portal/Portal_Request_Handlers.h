@@ -7,9 +7,8 @@
 #ifndef PORTAL_REQUEST_HANDLERS_H
 #define PORTAL_REQUEST_HANDLERS_H
 
-#include "Library_Headers.h"
-#include "Project_Headers.h"
-#include "Config.h"
+class ESPWebServer;
+class ESPWebServerSecure;
 
 // Internal access to server objects owned by the captive portal module.
 ESPWebServer &Portal_GetHttpServer();

@@ -7,6 +7,10 @@
 
 #include "Time_Manager.h"
 
+#include <stddef.h>
+#include <sys/time.h>
+#include <time.h>
+
 namespace
 {
     // Prototype range: accept dates from 2020-01-01 through 2100-01-01 UTC.
