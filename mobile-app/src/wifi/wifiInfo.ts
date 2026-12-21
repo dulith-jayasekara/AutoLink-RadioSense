@@ -80,7 +80,3 @@ export function formatDuration(startedAt: number | null, now = Date.now()): stri
   const remainingSeconds = (seconds % 60).toString().padStart(2, '0');
   return `${hours}:${minutes}:${remainingSeconds}`;
 }
-
-export function isAutoLinkNetwork(ssid: string | null): boolean {
-  return ssid?.startsWith('AUTOLINK-WIFI-') ?? false;
-}

@@ -1,5 +1,6 @@
 {
     "C_Cpp.errorSquiggles": "enabled",
     "cmake.sourceDirectory": "test/host",
-    "java.compile.nullAnalysis.mode": "automatic"
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.configuration.updateBuildConfiguration": "interactive"
 }

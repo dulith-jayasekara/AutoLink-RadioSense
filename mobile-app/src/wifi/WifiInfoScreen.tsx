@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
   Linking,
@@ -18,7 +18,6 @@ import {
   channelForFrequency,
   EMPTY_WIFI_SNAPSHOT,
   formatDuration,
-  isAutoLinkNetwork,
   type WifiInfoNativeModule,
   type WifiSnapshot,
   type WifiStatus,
@@ -147,7 +146,6 @@ export function WifiInfoScreen() {
     return () => clearInterval(interval);
   }, [snapshot.connectionStartedAt]);
 
-  const autoLink = useMemo(() => isAutoLinkNetwork(snapshot.ssid), [snapshot.ssid]);
   const status = nativeAvailable ? snapshot.status : EMPTY_WIFI_SNAPSHOT.status;
   const appearance = statusAppearance[status];
   const statusColor = appearance.color === 'success'
@@ -228,13 +226,7 @@ export function WifiInfoScreen() {
           <Row label="Connected Wi-Fi SSID" value={display(snapshot.ssid)} />
           <Row
             label="ESP32 Wi-Fi MAC (NodeID)"
-            value={autoLink ? display(snapshot.bssid) : snapshot.status === 'CONNECTED' ? snapshot.ssid ? 'Not an AutoLink network' : 'Unavailable' : 'Unavailable'}
-          />
-          <Row label="Phone Wi-Fi MAC (OS-reported)" value={display(snapshot.phoneMac)} />
-          <Row label="Phone IP" value={display(snapshot.phoneIp)} />
-          <Row
-            label="ESP32 IP"
-            value={autoLink ? display(snapshot.gatewayIp) : snapshot.status === 'CONNECTED' ? snapshot.ssid ? 'Not an AutoLink network' : 'Unavailable' : 'Unavailable'}
+            value={snapshot.status === 'CONNECTED' ? display(snapshot.bssid) : 'Unavailable'}
           />
         </Card>
 
