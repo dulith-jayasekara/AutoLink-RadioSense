@@ -1,2 +1,2 @@
-import { StatusScreen } from '../statusScreens';
-export default function LoRaStatus() { return <StatusScreen title="LoRa Status" kind="lora" />; }
+import { LoRaStatusScreen } from '../loraStatusScreen';
+export default function LoRaStatus() { return <LoRaStatusScreen />; }

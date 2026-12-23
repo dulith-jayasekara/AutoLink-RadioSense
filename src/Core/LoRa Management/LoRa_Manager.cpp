@@ -4,9 +4,15 @@
 #include <LoRa.h>
 #include <SPI.h>
 
-void LoRa_Initialization()
+namespace
+{
+    LoRaStatus radioStatus = LoRaStatus::Initializing;
+}
+
+bool LoRa_Initialization()
 {
     int attempts = 0;
+    radioStatus = LoRaStatus::Initializing;
 
     Serial.println();
     Serial.println("========================================");
@@ -28,8 +34,9 @@ void LoRa_Initialization()
         attempts++;
 
         if(attempts > 10){
-            Serial.println("\nLoRa init failed! Halting program.");
-            while (true); // stop execution
+            Serial.println("\nLoRa init failed! Continuing without LoRa.");
+            radioStatus = LoRaStatus::Error;
+            return false;
         }
     }
 
@@ -42,7 +49,16 @@ void LoRa_Initialization()
     LoRa.setPreambleLength(PREAMBLE_LENGTH);
     
     //Enable packet CRC
-    LoRa.enableCrc();
+    if (LORA_CRC_ENABLED)
+    {
+        LoRa.enableCrc();
+    }
+    else
+    {
+        LoRa.disableCrc();
+    }
+
+    radioStatus = LoRaStatus::Operational;
 
     //Display LoRa configuration
     Serial.println();
@@ -55,7 +71,50 @@ void LoRa_Initialization()
     Serial.println("   Sync Word: 0x"      + String(SYNC_WORD, HEX));
     Serial.println("   Transmit Power: "   + String(TX_POWER) + " dBm");
     Serial.println("   Preamble Length: "  + String(PREAMBLE_LENGTH));
-    Serial.println("   CRC: Enabled");
+    Serial.println(String("   CRC: ") + (LORA_CRC_ENABLED ? "Enabled" : "Disabled"));
 
     Serial.println("========================================");
+    return true;
+}
+
+bool LoRa_IsOperational()
+{
+    return radioStatus == LoRaStatus::Operational;
+}
+
+LoRaStatus LoRa_GetStatus()
+{
+    return radioStatus;
+}
+
+LoRaConfiguration LoRa_GetConfiguration()
+{
+    return {
+        static_cast<uint32_t>(FREQ),
+        static_cast<uint32_t>(BANDWIDTH),
+        SPREADING_FACTOR,
+        CODING_RATE,
+        TX_POWER,
+        SYNC_WORD,
+        PREAMBLE_LENGTH,
+        LORA_CRC_ENABLED
+    };
+}
+
+const char *LoRa_StatusName(LoRaStatus status)
+{
+    switch (status)
+    {
+    case LoRaStatus::Initializing:
+        return "initializing";
+    case LoRaStatus::Operational:
+        return "operational";
+    case LoRaStatus::Unavailable:
+        return "unavailable";
+    case LoRaStatus::Error:
+        return "error";
+    case LoRaStatus::Unknown:
+        return "unknown";
+    }
+    return "unknown";
 }

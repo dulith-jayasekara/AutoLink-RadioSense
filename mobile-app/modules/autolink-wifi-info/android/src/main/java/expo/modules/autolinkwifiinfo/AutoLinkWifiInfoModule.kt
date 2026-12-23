@@ -17,7 +17,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 class AutoLinkWifiInfoModule : Module() {
@@ -38,6 +40,10 @@ class AutoLinkWifiInfoModule : Module() {
 
     AsyncFunction("getSnapshot") {
       snapshot()
+    }
+
+    AsyncFunction("fetchDeviceInfo") {
+      fetchDeviceInfo()
     }
 
     AsyncFunction("stopMonitoring") {
@@ -183,6 +189,43 @@ class AutoLinkWifiInfoModule : Module() {
       "connectionId" to connectionId,
       "connectionStartedAt" to connectionId?.let(connectionStarts::get)
     )
+  }
+
+  private fun fetchDeviceInfo(): String {
+    val app = context()
+    val connectivity = connectivityManager
+      ?: (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+    val network = findWifiNetwork(connectivity)
+      ?: throw IllegalStateException("No connected Wi-Fi network is available")
+    val gateway = connectivity.getLinkProperties(network)
+      ?.routes
+      ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
+      ?.gateway
+      ?.hostAddress
+
+    if (gateway != "192.168.4.1") {
+      throw IllegalStateException("The connected Wi-Fi network is not using the AutoLink access point address")
+    }
+
+    val connection = network.openConnection(
+      URL("http://192.168.4.1/api/device-info")
+    ) as HttpURLConnection
+    connection.requestMethod = "GET"
+    connection.connectTimeout = 2_500
+    connection.readTimeout = 2_500
+    connection.instanceFollowRedirects = false
+    connection.useCaches = false
+    connection.setRequestProperty("Accept", "application/json")
+
+    try {
+      val responseCode = connection.responseCode
+      if (responseCode != HttpURLConnection.HTTP_OK) {
+        throw IllegalStateException("The ESP32 returned HTTP $responseCode")
+      }
+      return connection.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+      connection.disconnect()
+    }
   }
 
   private fun findWifiNetwork(connectivity: ConnectivityManager): Network? =

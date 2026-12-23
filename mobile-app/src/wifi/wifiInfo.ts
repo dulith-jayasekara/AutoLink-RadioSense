@@ -21,6 +21,7 @@ export type WifiSnapshot = {
 export type WifiInfoNativeModule = {
   startMonitoring(): Promise<WifiSnapshot>;
   getSnapshot(): Promise<WifiSnapshot>;
+  fetchDeviceInfo(): Promise<string>;
   stopMonitoring(): Promise<void>;
   addListener(
     eventName: 'onWifiInfoChanged',

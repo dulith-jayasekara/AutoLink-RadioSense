@@ -5,6 +5,12 @@ import { useEffect, useState } from 'react';
 import { AppState, Image, Modal, PermissionsAndroid, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { IconButton, Screen } from '../../components';
 import { getSelfNodeName, loadSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
+import {
+  formatLoRaFrequency,
+  getLoRaStatusLabel,
+  getLoRaStatusTone,
+  useLoRaStatus,
+} from '../../loraStatus';
 import { useTheme } from '../../theme';
 import type { WifiInfoNativeModule } from '../../wifi/wifiInfo';
 
@@ -24,6 +30,7 @@ const shortcuts = [
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const { state: loraState } = useLoRaStatus();
   const [selfNodeName, setSelfNodeName] = useState(getSelfNodeName());
   const [nameLoaded, setNameLoaded] = useState(false);
   const [editingSelfNode, setEditingSelfNode] = useState(false);
@@ -160,13 +167,7 @@ export default function HomeScreen() {
             NodeID: {nodeIdError ? 'Unavailable' : nodeId}
           </Text>
         </Pressable>
-        <View
-          accessibilityLabel="LoRa connection status: demo online"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 32, borderRadius: 16, backgroundColor: colors.successSoft }}
-        >
-          <Ionicons name="radio-outline" size={14} color={colors.success} />
-          <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>LoRa · Demo online</Text>
-        </View>
+        <LoRaStatusIndicator status={loraState.status} />
         <IconButton name="notifications-outline" badge onPress={() => router.push('/hazards')} />
       </View>
       <View style={{ paddingHorizontal: 20, marginTop: 4, marginBottom: 10 }}>
@@ -208,7 +209,13 @@ export default function HomeScreen() {
                   <Ionicons name={item.icon} size={21} color={item.danger ? colors.danger : item.accent ? colors.accent : colors.primary} />
                 </View>
                 <Text style={{ color: colors.text, fontWeight: '800', marginTop: 12, fontSize: 14 }}>{item.title}</Text>
-                <Text style={{ color: colors.textMuted, marginTop: 3, fontSize: 11 }}>{item.subtitle}</Text>
+                <Text style={{ color: colors.textMuted, marginTop: 3, fontSize: 11 }}>
+                  {item.route === '/lora' ? (
+                    loraState.connectionStatus === 'Connected'
+                      ? `${formatLoRaFrequency(loraState.configuration)} · ${getLoRaStatusLabel(loraState.status)}`
+                      : getLoRaStatusLabel(loraState.status)
+                  ) : item.subtitle}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -248,6 +255,28 @@ export default function HomeScreen() {
         </View>
       </Modal>
     </Screen>
+  );
+}
+
+function LoRaStatusIndicator({ status }: { status: 'initializing' | 'operational' | 'unavailable' | 'error' | 'unknown' }) {
+  const { colors } = useTheme();
+  const tone = getLoRaStatusTone(status);
+  const statusColors = {
+    success: { background: colors.successSoft, foreground: colors.success },
+    warning: { background: colors.warningSoft, foreground: colors.warning },
+    neutral: { background: colors.primarySoft, foreground: colors.primary },
+    danger: { background: colors.dangerSoft, foreground: colors.danger },
+  }[tone];
+  const label = getLoRaStatusLabel(status);
+
+  return (
+    <View
+      accessibilityLabel={`LoRa status: ${label}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 32, borderRadius: 16, backgroundColor: statusColors.background }}
+    >
+      <Ionicons name="radio-outline" size={14} color={statusColors.foreground} />
+      <Text style={{ color: statusColors.foreground, fontSize: 11, fontWeight: '800' }}>LoRa · {label}</Text>
+    </View>
   );
 }
 

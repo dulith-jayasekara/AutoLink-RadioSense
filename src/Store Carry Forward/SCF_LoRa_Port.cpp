@@ -2,6 +2,8 @@
 
 #include <LoRa.h>
 
+#include "../Core/LoRa Management/LoRa_Manager.h"
+
 namespace scf
 {
 LoRaPort::LoRaPort()
@@ -11,9 +13,8 @@ LoRaPort::LoRaPort()
 
 bool LoRaPort::initialize()
 {
-    // LoRa_Manager must initialize the shared radio before this adapter is used.
-    ready = true;
-    return true;
+    ready = LoRa_IsOperational();
+    return ready;
 }
 
 PortReceiveResult LoRaPort::receive(uint8_t *frame, size_t capacity,

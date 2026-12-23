@@ -111,59 +111,62 @@ void loop() {
         }
     }
 
-    // Manage adaptive beacon transmission.
-    handleBeaconTransmission(
-        currentSpeed,
-        speedAvailable);
-
-    BeaconPacket incomingBeacon = {};
-    BeaconReceptionInfo receptionInfo = {};
-    if (receiveBeacon(incomingBeacon, receptionInfo))
+    if (LoRa_IsOperational())
     {
-        uint16_t sequenceDifference = 0;
-        BeaconGPSUpdate gpsUpdate = BeaconGPSUpdate::Invalidate;
-        BeaconGPSFreshnessInfo freshnessInfo = {
-            static_cast<uint8_t>(GPS_UNAVAILABLE),
-            static_cast<uint8_t>(GPS_UNAVAILABLE),
-            static_cast<uint8_t>(GPS_UNAVAILABLE),
-            false};
-        if (validateReceivedBeacon(
-                incomingBeacon,
-                sequenceDifference,
-                gpsUpdate,
-                freshnessInfo))
+        // Manage adaptive beacon transmission only while the radio is ready.
+        handleBeaconTransmission(
+            currentSpeed,
+            speedAvailable);
+
+        BeaconPacket incomingBeacon = {};
+        BeaconReceptionInfo receptionInfo = {};
+        if (receiveBeacon(incomingBeacon, receptionInfo))
         {
-            extractBeaconInformation(incomingBeacon);
-
-            double localLatitude = 0.0;
-            double localLongitude = 0.0;
-            const bool hasLocalLocation =
-                GPS_GetLocation(localLatitude, localLongitude);
-
-            const int32_t localLatitudeScaled = hasLocalLocation
-                ? static_cast<int32_t>(localLatitude * 10000000.0)
-                : GPS_LATITUDE_UNAVAILABLE;
-            const int32_t localLongitudeScaled = hasLocalLocation
-                ? static_cast<int32_t>(localLongitude * 10000000.0)
-                : GPS_LONGITUDE_UNAVAILABLE;
-
-            if (addOrUpdateNeighbour(
-                    incomingBeacon.nodeID,
-                    incomingBeacon.sequenceNumber,
+            uint16_t sequenceDifference = 0;
+            BeaconGPSUpdate gpsUpdate = BeaconGPSUpdate::Invalidate;
+            BeaconGPSFreshnessInfo freshnessInfo = {
+                static_cast<uint8_t>(GPS_UNAVAILABLE),
+                static_cast<uint8_t>(GPS_UNAVAILABLE),
+                static_cast<uint8_t>(GPS_UNAVAILABLE),
+                false};
+            if (validateReceivedBeacon(
+                    incomingBeacon,
                     sequenceDifference,
                     gpsUpdate,
-                    freshnessInfo,
-                    incomingBeacon.timestamp,
-                    incomingBeacon.latitude,
-                    incomingBeacon.longitude,
-                    incomingBeacon.heading,
-                    incomingBeacon.speed,
-                    receptionInfo.rssi,
-                    receptionInfo.snr,
-                    localLatitudeScaled,
-                    localLongitudeScaled))
+                    freshnessInfo))
             {
-                printNeighbourTable();
+                extractBeaconInformation(incomingBeacon);
+
+                double localLatitude = 0.0;
+                double localLongitude = 0.0;
+                const bool hasLocalLocation =
+                    GPS_GetLocation(localLatitude, localLongitude);
+
+                const int32_t localLatitudeScaled = hasLocalLocation
+                    ? static_cast<int32_t>(localLatitude * 10000000.0)
+                    : GPS_LATITUDE_UNAVAILABLE;
+                const int32_t localLongitudeScaled = hasLocalLocation
+                    ? static_cast<int32_t>(localLongitude * 10000000.0)
+                    : GPS_LONGITUDE_UNAVAILABLE;
+
+                if (addOrUpdateNeighbour(
+                        incomingBeacon.nodeID,
+                        incomingBeacon.sequenceNumber,
+                        sequenceDifference,
+                        gpsUpdate,
+                        freshnessInfo,
+                        incomingBeacon.timestamp,
+                        incomingBeacon.latitude,
+                        incomingBeacon.longitude,
+                        incomingBeacon.heading,
+                        incomingBeacon.speed,
+                        receptionInfo.rssi,
+                        receptionInfo.snr,
+                        localLatitudeScaled,
+                        localLongitudeScaled))
+                {
+                    printNeighbourTable();
+                }
             }
         }
     }
