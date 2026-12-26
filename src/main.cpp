@@ -2,9 +2,12 @@
 #include "Route Aware Hazards Filtering/RouteAware.h"
 #include <Arduino.h>
 #include <math.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "../include/Config.h"
 #include "Core/Captive Portal/Captive_Portal.h"
+#include "Core/Device Control/Device_Control.h"
 #include "Core/GPS Management/GPS_Manager.h"
 #include "Core/LoRa Management/LoRa_Manager.h"
 #include "Core/Timestamp Management/Time_Manager.h"
@@ -14,6 +17,23 @@
 #include "Multihop Routing & Relay/Neighbour Managment/Neighbour_Management.h"
 
 HazardRepository hazardRepository;
+
+namespace
+{
+    constexpr uint32_t CAPTIVE_PORTAL_TASK_STACK_SIZE = 12288;
+    constexpr UBaseType_t CAPTIVE_PORTAL_TASK_PRIORITY = 1;
+    constexpr BaseType_t CAPTIVE_PORTAL_TASK_CORE = 0;
+
+    void CaptivePortalServiceTask(void *)
+    {
+        for (;;)
+        {
+            // HTTPS handshakes can block; keep portal service off the LoRa loop.
+            CaptivePortal_HandleClient();
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+    }
+}
 
 // put your setup code here, to run once:
 void setup()
@@ -33,6 +53,7 @@ void setup()
 
     // Initialize Wi-Fi connectivity
     WiFi_Initialization();
+    DeviceControl_Initialization();
     CaptivePortal_Initialization();
 
     // Route-aware hazard filtering: load the stored route and print its information.
@@ -70,13 +91,27 @@ void setup()
     {
         Serial.println("Failed to add sample hazard.");
     }
+
+    const BaseType_t taskCreated = xTaskCreatePinnedToCore(
+        CaptivePortalServiceTask,
+        "captive-portal",
+        CAPTIVE_PORTAL_TASK_STACK_SIZE,
+        nullptr,
+        CAPTIVE_PORTAL_TASK_PRIORITY,
+        nullptr,
+        CAPTIVE_PORTAL_TASK_CORE);
+    if (taskCreated != pdPASS)
+    {
+        Serial.println(
+            "ERROR: Captive portal task could not start; "
+            "LoRa beacon processing remains on the main loop.");
+    }
 }
 
 
 void loop() {
-    // Process phone requests before generating a beacon so a newly received
-    // location is available to the next scheduled transmission.
-    CaptivePortal_HandleClient();
+    // Keep device-control requests responsive without servicing HTTPS here.
+    DeviceControl_HandleClient();
     GPS_UpdateFreshness();
     // Route-aware hazard filtering:
     // 1) RouteAware_Loop() drives the simulated vehicle (only when the simulation is switched on).

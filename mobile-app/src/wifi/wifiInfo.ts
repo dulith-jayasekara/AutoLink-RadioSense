@@ -4,6 +4,7 @@ export type WifiSnapshot = {
   status: WifiStatus;
   wifiEnabled: boolean;
   permissionGranted: boolean;
+  locationEnabled: boolean;
   ssid: string | null;
   bssid: string | null;
   phoneMac: string | null;
@@ -22,6 +23,7 @@ export type WifiInfoNativeModule = {
   startMonitoring(): Promise<WifiSnapshot>;
   getSnapshot(): Promise<WifiSnapshot>;
   fetchDeviceInfo(): Promise<string>;
+  restartDevice(): Promise<void>;
   stopMonitoring(): Promise<void>;
   addListener(
     eventName: 'onWifiInfoChanged',
@@ -33,6 +35,7 @@ export const EMPTY_WIFI_SNAPSHOT: WifiSnapshot = {
   status: 'DISCONNECTED',
   wifiEnabled: false,
   permissionGranted: false,
+  locationEnabled: false,
   ssid: null,
   bssid: null,
   phoneMac: null,

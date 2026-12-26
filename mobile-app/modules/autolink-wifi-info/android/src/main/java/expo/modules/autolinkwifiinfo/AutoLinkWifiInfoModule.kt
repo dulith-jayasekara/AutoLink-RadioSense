@@ -14,6 +14,7 @@ import android.net.NetworkRequest
 import android.net.wifi.SupplicantState
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.location.LocationManager
 import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -28,6 +29,8 @@ class AutoLinkWifiInfoModule : Module() {
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
   private var wifiStateReceiver: BroadcastReceiver? = null
   private val connectionStarts = ConcurrentHashMap<String, Long>()
+  private val wifiNetworkCapabilities = ConcurrentHashMap<Network, NetworkCapabilities>()
+  private val wifiNetworkLinkProperties = ConcurrentHashMap<Network, LinkProperties>()
 
   override fun definition() = ModuleDefinition {
     Name("AutoLinkWifiInfo")
@@ -35,15 +38,19 @@ class AutoLinkWifiInfoModule : Module() {
 
     AsyncFunction("startMonitoring") {
       startMonitoring()
-      snapshot()
+      snapshot(refreshNetworkCache = true)
     }
 
     AsyncFunction("getSnapshot") {
-      snapshot()
+      snapshot(refreshNetworkCache = true)
     }
 
     AsyncFunction("fetchDeviceInfo") {
       fetchDeviceInfo()
+    }
+
+    AsyncFunction("restartDevice") {
+      restartDevice()
     }
 
     AsyncFunction("stopMonitoring") {
@@ -66,30 +73,7 @@ class AutoLinkWifiInfoModule : Module() {
     connectivityManager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     wifiManager = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
 
-    val callback = object : ConnectivityManager.NetworkCallback() {
-      override fun onAvailable(network: Network) {
-        if (hasWifiTransport(network)) {
-          connectionStarts.putIfAbsent(network.toString(), System.currentTimeMillis())
-        }
-        emitSnapshot()
-      }
-
-      override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-          connectionStarts.putIfAbsent(network.toString(), System.currentTimeMillis())
-        }
-        emitSnapshot()
-      }
-
-      override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-        emitSnapshot()
-      }
-
-      override fun onLost(network: Network) {
-        connectionStarts.remove(network.toString())
-        emitSnapshot()
-      }
-    }
+    val callback = createNetworkCallback()
 
     connectivityManager?.registerNetworkCallback(
       NetworkRequest.Builder()
@@ -117,6 +101,87 @@ class AutoLinkWifiInfoModule : Module() {
     wifiStateReceiver = receiver
   }
 
+  private fun createNetworkCallback(): ConnectivityManager.NetworkCallback {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      object : ConnectivityManager.NetworkCallback(
+        ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO
+      ) {
+        override fun onAvailable(network: Network) {
+          emitSnapshot()
+        }
+
+        override fun onCapabilitiesChanged(
+          network: Network,
+          capabilities: NetworkCapabilities
+        ) {
+          updateNetworkCapabilities(network, capabilities)
+        }
+
+        override fun onLinkPropertiesChanged(
+          network: Network,
+          linkProperties: LinkProperties
+        ) {
+          if (wifiNetworkCapabilities.containsKey(network)) {
+            wifiNetworkLinkProperties[network] = linkProperties
+          }
+          emitSnapshot()
+        }
+
+        override fun onLost(network: Network) {
+          removeNetwork(network)
+        }
+      }
+    } else {
+      object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          emitSnapshot()
+        }
+
+        override fun onCapabilitiesChanged(
+          network: Network,
+          capabilities: NetworkCapabilities
+        ) {
+          updateNetworkCapabilities(network, capabilities)
+        }
+
+        override fun onLinkPropertiesChanged(
+          network: Network,
+          linkProperties: LinkProperties
+        ) {
+          if (wifiNetworkCapabilities.containsKey(network)) {
+            wifiNetworkLinkProperties[network] = linkProperties
+          }
+          emitSnapshot()
+        }
+
+        override fun onLost(network: Network) {
+          removeNetwork(network)
+        }
+      }
+    }
+  }
+
+  private fun updateNetworkCapabilities(
+    network: Network,
+    capabilities: NetworkCapabilities
+  ) {
+    if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+      wifiNetworkCapabilities[network] = capabilities
+      connectionStarts.putIfAbsent(network.toString(), System.currentTimeMillis())
+    } else {
+      removeNetwork(network)
+      return
+    }
+    emitSnapshot()
+  }
+
+  private fun removeNetwork(network: Network) {
+    wifiNetworkCapabilities.remove(network)
+    wifiNetworkLinkProperties.remove(network)
+    connectionStarts.remove(network.toString())
+    emitSnapshot()
+  }
+
   private fun stopMonitoring() {
     networkCallback?.let { callback ->
       connectivityManager?.unregisterNetworkCallback(callback)
@@ -127,23 +192,23 @@ class AutoLinkWifiInfoModule : Module() {
     }
     wifiStateReceiver = null
     connectionStarts.clear()
+    wifiNetworkCapabilities.clear()
+    wifiNetworkLinkProperties.clear()
   }
 
-  private fun hasWifiTransport(network: Network): Boolean =
-    connectivityManager?.getNetworkCapabilities(network)
-      ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-
-  private fun snapshot(): Map<String, Any?> {
+  private fun snapshot(refreshNetworkCache: Boolean = false): Map<String, Any?> {
     val app = context()
-    val wifi = wifiManager ?: (app.getSystemService(Context.WIFI_SERVICE) as WifiManager)
     val connectivity = connectivityManager
       ?: (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+    val wifi = wifiManager ?: (app.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+    if (refreshNetworkCache) refreshNetworkState(connectivity)
     val wifiEnabled = wifi.isWifiEnabled
     val permissionGranted = hasIdentifierPermission(app)
-    val network = findWifiNetwork(connectivity)
-    val capabilities = network?.let(connectivity::getNetworkCapabilities)
+    val locationEnabled = isLocationEnabled(app)
+    val network = wifiNetworkCapabilities.keys.firstOrNull()
+    val capabilities = network?.let(wifiNetworkCapabilities::get)
     val wifiInfo = getWifiInfo(capabilities, wifi)
-    val linkProperties = network?.let(connectivity::getLinkProperties)
+    val linkProperties = network?.let(wifiNetworkLinkProperties::get)
     val connectionId = network?.toString()
     val connected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     val connecting = !connected && wifiEnabled && isConnecting(wifiInfo)
@@ -176,6 +241,7 @@ class AutoLinkWifiInfoModule : Module() {
       "status" to status,
       "wifiEnabled" to wifiEnabled,
       "permissionGranted" to permissionGranted,
+      "locationEnabled" to locationEnabled,
       "ssid" to ssid,
       "bssid" to bssid,
       "phoneMac" to phoneMac,
@@ -191,22 +257,37 @@ class AutoLinkWifiInfoModule : Module() {
     )
   }
 
-  private fun fetchDeviceInfo(): String {
-    val app = context()
-    val connectivity = connectivityManager
-      ?: (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
-    val network = findWifiNetwork(connectivity)
-      ?: throw IllegalStateException("No connected Wi-Fi network is available")
-    val gateway = connectivity.getLinkProperties(network)
-      ?.routes
-      ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
-      ?.gateway
-      ?.hostAddress
+  private fun refreshNetworkState(connectivity: ConnectivityManager) {
+    val currentWifiNetworks = connectivity.allNetworks.mapNotNull { network ->
+      val capabilities = connectivity.getNetworkCapabilities(network)
+      if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+        return@mapNotNull null
+      }
+      network to (capabilities to connectivity.getLinkProperties(network))
+    }.toMap()
 
-    if (gateway != "192.168.4.1") {
-      throw IllegalStateException("The connected Wi-Fi network is not using the AutoLink access point address")
+    wifiNetworkCapabilities.keys
+      .filter { it !in currentWifiNetworks }
+      .forEach { network ->
+        wifiNetworkCapabilities.remove(network)
+        wifiNetworkLinkProperties.remove(network)
+        connectionStarts.remove(network.toString())
+      }
+
+    currentWifiNetworks.forEach { (network, networkState) ->
+      wifiNetworkCapabilities[network] = networkState.first
+      val linkProperties = networkState.second
+      if (linkProperties == null) {
+        wifiNetworkLinkProperties.remove(network)
+      } else {
+        wifiNetworkLinkProperties[network] = linkProperties
+      }
+      connectionStarts.putIfAbsent(network.toString(), System.currentTimeMillis())
     }
+  }
 
+  private fun fetchDeviceInfo(): String {
+    val network = connectedAutoLinkNetwork()
     val connection = network.openConnection(
       URL("http://192.168.4.1/api/device-info")
     ) as HttpURLConnection
@@ -228,6 +309,47 @@ class AutoLinkWifiInfoModule : Module() {
     }
   }
 
+  private fun restartDevice() {
+    val network = connectedAutoLinkNetwork()
+    val connection = network.openConnection(
+      URL("http://192.168.4.1:8081/api/restart")
+    ) as HttpURLConnection
+    connection.requestMethod = "POST"
+    connection.connectTimeout = 2_500
+    connection.readTimeout = 2_500
+    connection.instanceFollowRedirects = false
+    connection.useCaches = false
+    connection.setRequestProperty("Accept", "application/json")
+
+    try {
+      val responseCode = connection.responseCode
+      if (responseCode != HttpURLConnection.HTTP_ACCEPTED) {
+        throw IllegalStateException("The ESP32 did not accept the restart command (HTTP $responseCode)")
+      }
+    } finally {
+      connection.disconnect()
+    }
+  }
+
+  private fun connectedAutoLinkNetwork(): Network {
+    val app = context()
+    val connectivity = connectivityManager
+      ?: (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+    val network = findWifiNetwork(connectivity)
+      ?: throw IllegalStateException("No connected Wi-Fi network is available")
+    val gateway = connectivity.getLinkProperties(network)
+      ?.routes
+      ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
+      ?.gateway
+      ?.hostAddress
+
+    if (gateway != "192.168.4.1") {
+      throw IllegalStateException("The connected Wi-Fi network is not using the AutoLink access point address")
+    }
+
+    return network
+  }
+
   private fun findWifiNetwork(connectivity: ConnectivityManager): Network? =
     connectivity.allNetworks.firstOrNull { network ->
       connectivity.getNetworkCapabilities(network)
@@ -236,19 +358,35 @@ class AutoLinkWifiInfoModule : Module() {
 
   @Suppress("DEPRECATION")
   private fun getWifiInfo(capabilities: NetworkCapabilities?, wifi: WifiManager): WifiInfo? {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      return capabilities?.transportInfo as? WifiInfo ?: wifi.connectionInfo
-    }
-    return wifi.connectionInfo
+    val networkInfo = capabilities?.transportInfo as? WifiInfo
+    if (networkInfo?.let { cleanSsid(it.ssid) } != null) return networkInfo
+
+    val managerInfo = wifi.connectionInfo
+    return managerInfo?.takeIf { cleanSsid(it.ssid) != null }
+      ?: networkInfo
+      ?: managerInfo
   }
 
   private fun hasIdentifierPermission(context: Context): Boolean {
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      Manifest.permission.NEARBY_WIFI_DEVICES
+    val locationGranted =
+      context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    if (!locationGranted) return false
+
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+      context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) ==
+        PackageManager.PERMISSION_GRANTED
+  }
+
+  private fun isLocationEnabled(context: Context): Boolean {
+    val locationManager =
+      context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      locationManager.isLocationEnabled
     } else {
-      Manifest.permission.ACCESS_FINE_LOCATION
+      locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+        locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
     }
-    return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
   }
 
   private fun cleanSsid(value: String?): String? {

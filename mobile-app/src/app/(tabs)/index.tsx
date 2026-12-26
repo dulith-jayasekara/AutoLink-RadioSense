@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useEffect, useState } from 'react';
-import { AppState, Image, Modal, PermissionsAndroid, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { IconButton, Screen } from '../../components';
 import { getSelfNodeName, loadSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
 import {
@@ -12,9 +11,6 @@ import {
   useLoRaStatus,
 } from '../../loraStatus';
 import { useTheme } from '../../theme';
-import type { WifiInfoNativeModule } from '../../wifi/wifiInfo';
-
-const wifiNative = requireOptionalNativeModule<WifiInfoNativeModule>('AutoLinkWifiInfo');
 
 const shortcuts = [
   { title: 'LoRa Status', subtitle: '433 MHz connected', icon: 'radio-outline' as const, route: '/lora', group: 'Device Status' },
@@ -38,10 +34,6 @@ export default function HomeScreen() {
   const [nameError, setNameError] = useState('');
   const [nameStorageError, setNameStorageError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
-  const [nodeId, setNodeId] = useState(
-    Platform.OS === 'android' && wifiNative ? 'Checking…' : 'Android only',
-  );
-  const [nodeIdError, setNodeIdError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -61,69 +53,6 @@ export default function HomeScreen() {
 
     return () => {
       active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android' || !wifiNative) {
-      return;
-    }
-
-    let active = true;
-    const permission = Platform.Version >= 33
-      ? PermissionsAndroid.PERMISSIONS.NEARBY_WIFI_DEVICES
-      : PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
-
-    const refreshNodeId = async (requestPermission: boolean) => {
-      try {
-        let permissionGranted = await PermissionsAndroid.check(permission);
-        if (!permissionGranted && requestPermission) {
-          const result = await PermissionsAndroid.request(permission, {
-            title: 'Wi-Fi information access',
-            message: 'AutoLink RadioSense needs permission to show the connected ESP32 Wi-Fi MAC address.',
-            buttonPositive: 'Allow',
-            buttonNegative: 'Not now',
-          });
-          permissionGranted = result === PermissionsAndroid.RESULTS.GRANTED;
-        }
-        if (!active) return;
-        if (!permissionGranted) {
-          setNodeId('Permission required');
-          setNodeIdError(null);
-          return;
-        }
-
-        const snapshot = await wifiNative.getSnapshot();
-        if (active) {
-          setNodeId(
-            snapshot.status === 'CONNECTED' && snapshot.bssid
-              ? snapshot.bssid
-              : snapshot.status === 'CONNECTED'
-                ? 'Unavailable'
-                : 'Not connected to Wi-Fi',
-          );
-          setNodeIdError(null);
-        }
-      } catch (error) {
-        if (active) {
-          setNodeId('Unavailable');
-          setNodeIdError(errorMessage(error));
-        }
-      }
-    };
-
-    void refreshNodeId(true);
-    const interval = setInterval(() => {
-      if (AppState.currentState === 'active') void refreshNodeId(false);
-    }, 5000);
-    const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refreshNodeId(false);
-    });
-
-    return () => {
-      active = false;
-      clearInterval(interval);
-      appStateSubscription.remove();
     };
   }, []);
 
@@ -163,8 +92,10 @@ export default function HomeScreen() {
           style={{ flex: 1, minWidth: 0, minHeight: 42, justifyContent: 'center' }}
         >
           <Text numberOfLines={1} style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>{selfNodeName}</Text>
-          <Text numberOfLines={1} style={{ color: nodeIdError ? colors.danger : colors.textMuted, fontSize: 10, fontWeight: '700', marginTop: 2 }}>
-            NodeID: {nodeIdError ? 'Unavailable' : nodeId}
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700', marginTop: 2 }}>
+            NodeID: {loraState.connectionStatus === 'Connected'
+              ? loraState.nodeId ?? 'Unavailable'
+              : 'Not connected to ESP32'}
           </Text>
         </Pressable>
         <LoRaStatusIndicator status={loraState.status} />

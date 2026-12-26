@@ -38,6 +38,7 @@ type LoRaMonitorState = {
 type LoRaStatusContextValue = {
   state: LoRaMonitorState;
   refresh: () => Promise<void>;
+  restartDevice: () => Promise<void>;
 };
 
 type DeviceInfo = {
@@ -48,7 +49,7 @@ type DeviceInfo = {
 };
 
 const DEVICE_ADDRESS = '192.168.4.1';
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 120_000;
 const wifiNative = requireOptionalNativeModule<WifiInfoNativeModule>('AutoLinkWifiInfo');
 
 const initialState: LoRaMonitorState = {
@@ -147,6 +148,27 @@ export function LoRaStatusProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const restartDevice = useCallback(async () => {
+    if (Platform.OS !== 'android' || !wifiNative) {
+      throw new Error('ESP32 restart is available only in the installed Android app.');
+    }
+
+    const snapshot = await wifiNative.getSnapshot();
+    const networkKey = getDeviceNetworkKey(snapshot);
+    if (!networkKey || networkKey !== lastVerifiedNetwork.current) {
+      throw new Error('Connect to the verified ESP32 Wi-Fi network before restarting it.');
+    }
+
+    await wifiNative.restartDevice();
+    setState((previous) => ({
+      ...previous,
+      status: 'unknown',
+      connectionStatus: 'Disconnected',
+      stale: true,
+      detail: 'Restart command accepted. Waiting for the ESP32 to restart.',
+    }));
+  }, []);
+
   useEffect(() => {
     const initialRefresh = setTimeout(() => {
       void refresh();
@@ -166,7 +188,7 @@ export function LoRaStatusProvider({ children }: PropsWithChildren) {
   }, [refresh]);
 
   return (
-    <LoRaStatusContext.Provider value={{ state, refresh }}>
+    <LoRaStatusContext.Provider value={{ state, refresh, restartDevice }}>
       {children}
     </LoRaStatusContext.Provider>
   );

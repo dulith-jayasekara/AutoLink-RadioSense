@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Card, Header, Row, Screen } from '../components';
+import { useLoRaStatus } from '../loraStatus';
 import { useTheme } from '../theme';
 import {
   bandForFrequency,
@@ -40,6 +41,7 @@ function display(value: string | number | null | undefined, suffix = ''): string
 
 export function WifiInfoScreen() {
   const { colors } = useTheme();
+  const { state: loraState } = useLoRaStatus();
   const [snapshot, setSnapshot] = useState<WifiSnapshot>(EMPTY_WIFI_SNAPSHOT);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
@@ -61,11 +63,17 @@ export function WifiInfoScreen() {
 
   const requestWifiPermission = useCallback(async (allowReprompt = false) => {
     if (Platform.OS !== 'android') return false;
-    const permission = Platform.Version >= 33
-      ? PermissionsAndroid.PERMISSIONS.NEARBY_WIFI_DEVICES
-      : PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
-    const current = await PermissionsAndroid.check(permission);
-    if (current) {
+    const permissions = [
+      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      ...(Number(Platform.Version) >= 33
+        ? [PermissionsAndroid.PERMISSIONS.NEARBY_WIFI_DEVICES]
+        : []),
+    ];
+    const currentPermissions = await Promise.all(
+      permissions.map((permission) => PermissionsAndroid.check(permission)),
+    );
+    if (currentPermissions.every(Boolean)) {
       setPermissionDenied(false);
       return true;
     }
@@ -75,13 +83,10 @@ export function WifiInfoScreen() {
     }
 
     automaticPermissionRequestMade = true;
-    const result = await PermissionsAndroid.request(permission, {
-      title: 'Wi-Fi information access',
-      message: 'AutoLink RadioSense needs Android permission to read details about the Wi-Fi network currently connected to this phone.',
-      buttonPositive: 'Allow',
-      buttonNegative: 'Not now',
-    });
-    const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+    const result = await PermissionsAndroid.requestMultiple(permissions);
+    const granted = permissions.every(
+      (permission) => result[permission] === PermissionsAndroid.RESULTS.GRANTED,
+    );
     setPermissionDenied(!granted);
     return granted;
   }, []);
@@ -188,7 +193,9 @@ export function WifiInfoScreen() {
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
                 {nativeAvailable
                   ? snapshot.status === 'CONNECTED'
-                    ? display(snapshot.ssid, '')
+                    ? snapshot.ssid
+                      ? snapshot.ssid
+                      : 'Connected, but Android did not provide the Wi-Fi name.'
                     : snapshot.status === 'PERMISSION REQUIRED'
                       ? 'Wi-Fi details are restricted until permission is granted.'
                       : 'No active connection to a Wi-Fi access point.'
@@ -212,7 +219,9 @@ export function WifiInfoScreen() {
           <Card>
             <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>Wi-Fi permission is required</Text>
             <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 6 }}>
-              Android requires a Wi-Fi permission for network identifiers (or location permission on older versions). You can grant it in app settings.
+              {Number(Platform.Version) >= 33
+                ? 'Grant Nearby devices and precise location permissions to let Android reveal the connected Wi-Fi name and access point MAC address.'
+                : 'Grant precise location permission to let Android reveal the connected Wi-Fi name and access point MAC address.'}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <ActionButton title="Try again" onPress={() => void retryPermission()} />
@@ -220,13 +229,26 @@ export function WifiInfoScreen() {
             </View>
           </Card>
         ) : null}
+        {nativeAvailable && snapshot.permissionGranted && !snapshot.locationEnabled ? (
+          <Card>
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>Turn on Location</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 6 }}>
+              Android hides Wi-Fi network names while Location is turned off. Enable Location in Quick Settings, then return to this page.
+            </Text>
+          </Card>
+        ) : null}
 
         <SectionTitle title="Network Information" />
         <Card>
-          <Row label="Connected Wi-Fi SSID" value={display(snapshot.ssid)} />
+          <Row
+            label="Connected Wi-Fi SSID"
+            value={display(snapshot.ssid)}
+          />
           <Row
             label="ESP32 Wi-Fi MAC (NodeID)"
-            value={snapshot.status === 'CONNECTED' ? display(snapshot.bssid) : 'Unavailable'}
+            value={loraState.connectionStatus === 'Connected'
+              ? display(loraState.nodeId)
+              : 'Unavailable'}
           />
         </Card>
 

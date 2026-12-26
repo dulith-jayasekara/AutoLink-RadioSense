@@ -8,6 +8,7 @@
 #include "GPS_Manager.h"
 
 #include <math.h>
+#include <freertos/FreeRTOS.h>
 
 #include "Config.h"
 #include "../Timestamp Management/Time_Manager.h"
@@ -18,6 +19,8 @@ namespace
     bool hasSnapshot = false;
     uint64_t lastAcceptedFixTimestampMilliseconds = 0;
     uint64_t initialMeasurementAgeMilliseconds = 0;
+    uint32_t snapshotGeneration = 0;
+    portMUX_TYPE snapshotMux = portMUX_INITIALIZER_UNLOCKED;
 
     // Print only state changes, not every main-loop evaluation.
     const char *StateName(GPS_FreshnessState state)
@@ -66,21 +69,23 @@ namespace
             : GPS_SPEED_EXPIRE_MS;
     }
 
-    uint64_t GetEffectiveMeasurementAgeMilliseconds()
+    uint64_t GetEffectiveMeasurementAgeMilliseconds(
+        const GPSMeasurementSnapshot &snapshot,
+        uint64_t initialAgeMilliseconds)
     {
         const uint32_t elapsedSinceReception =
-            millis() - latestSnapshot.receivedAtMilliseconds;
+            millis() - snapshot.receivedAtMilliseconds;
         uint64_t age =
-            initialMeasurementAgeMilliseconds + elapsedSinceReception;
+            initialAgeMilliseconds + elapsedSinceReception;
 
         // A synchronized wall clock may only shorten the remaining lifetime;
         // clock changes can never make an already older estimate younger.
         uint64_t currentUnixMilliseconds = 0;
         if (Time_GetCurrentTimestampMilliseconds(currentUnixMilliseconds) &&
-            currentUnixMilliseconds >= latestSnapshot.fixTimestampMilliseconds)
+            currentUnixMilliseconds >= snapshot.fixTimestampMilliseconds)
         {
             const uint64_t wallClockAge =
-                currentUnixMilliseconds - latestSnapshot.fixTimestampMilliseconds;
+                currentUnixMilliseconds - snapshot.fixTimestampMilliseconds;
             if (wallClockAge > age)
             {
                 age = wallClockAge;
@@ -177,10 +182,15 @@ GPS_ProcessResult GPS_ProcessLocation(
         return GPS_PROCESS_INVALID;
     }
 
-    if (hasSnapshot &&
-        fixTimestampMilliseconds <= lastAcceptedFixTimestampMilliseconds)
+    portENTER_CRITICAL(&snapshotMux);
+    const bool hasPreviousSnapshot = hasSnapshot;
+    const uint64_t previousFixTimestamp =
+        lastAcceptedFixTimestampMilliseconds;
+    portEXIT_CRITICAL(&snapshotMux);
+    if (hasPreviousSnapshot &&
+        fixTimestampMilliseconds <= previousFixTimestamp)
     {
-        if (fixTimestampMilliseconds == lastAcceptedFixTimestampMilliseconds)
+        if (fixTimestampMilliseconds == previousFixTimestamp)
         {
             Serial.println("GPS duplicate measurement ignored; freshness timer unchanged.");
         }
@@ -291,32 +301,34 @@ GPS_ProcessResult GPS_ProcessLocation(
         acceptedSnapshot.speedAvailable ||
         acceptedSnapshot.headingAvailable;
 
+    portENTER_CRITICAL(&snapshotMux);
     const GPS_FreshnessState previousPositionState =
         hasSnapshot ? latestSnapshot.positionState : GPS_UNAVAILABLE;
     const GPS_FreshnessState previousSpeedState =
         hasSnapshot ? latestSnapshot.speedState : GPS_UNAVAILABLE;
     const GPS_FreshnessState previousHeadingState =
         hasSnapshot ? latestSnapshot.headingState : GPS_UNAVAILABLE;
-
     latestSnapshot = acceptedSnapshot;
     initialMeasurementAgeMilliseconds =
         measurementAgeAtReceptionMilliseconds;
     lastAcceptedFixTimestampMilliseconds =
         fixTimestampMilliseconds;
     hasSnapshot = true;
+    ++snapshotGeneration;
+    portEXIT_CRITICAL(&snapshotMux);
 
     LogStateTransition(
         "position",
         previousPositionState,
-        latestSnapshot.positionState);
+        acceptedSnapshot.positionState);
     LogStateTransition(
         "speed",
         previousSpeedState,
-        latestSnapshot.speedState);
+        acceptedSnapshot.speedState);
     LogStateTransition(
         "heading",
         previousHeadingState,
-        latestSnapshot.headingState);
+        acceptedSnapshot.headingState);
 
     if (speedWasClamped)
     {
@@ -374,72 +386,101 @@ GPS_ProcessResult GPS_ProcessLocation(
 // Update all independent states; expired states remain latched until recovery.
 void GPS_UpdateFreshness()
 {
+    GPSMeasurementSnapshot updatedSnapshot = {};
+    uint64_t initialAgeMilliseconds = 0;
+    uint32_t observedGeneration = 0;
+    portENTER_CRITICAL(&snapshotMux);
     if (!hasSnapshot)
     {
+        portEXIT_CRITICAL(&snapshotMux);
         return;
     }
+    updatedSnapshot = latestSnapshot;
+    initialAgeMilliseconds = initialMeasurementAgeMilliseconds;
+    observedGeneration = snapshotGeneration;
+    portEXIT_CRITICAL(&snapshotMux);
 
     const uint64_t ageMilliseconds =
-        GetEffectiveMeasurementAgeMilliseconds();
+        GetEffectiveMeasurementAgeMilliseconds(
+            updatedSnapshot,
+            initialAgeMilliseconds);
     const GPS_FreshnessState previousPositionState =
-        latestSnapshot.positionState;
+        updatedSnapshot.positionState;
     const GPS_FreshnessState previousSpeedState =
-        latestSnapshot.speedState;
+        updatedSnapshot.speedState;
     const GPS_FreshnessState previousHeadingState =
-        latestSnapshot.headingState;
+        updatedSnapshot.headingState;
 
-    latestSnapshot.effectiveAgeMilliseconds = ageMilliseconds;
-    latestSnapshot.positionState = AdvanceState(
-        latestSnapshot.positionState,
+    updatedSnapshot.effectiveAgeMilliseconds = ageMilliseconds;
+    updatedSnapshot.positionState = AdvanceState(
+        updatedSnapshot.positionState,
         true,
         ageMilliseconds,
-        latestSnapshot.positionFreshnessThresholdMilliseconds,
-        latestSnapshot.positionExpirationThresholdMilliseconds);
-    latestSnapshot.speedState = AdvanceState(
-        latestSnapshot.speedState,
-        latestSnapshot.speedState != GPS_UNAVAILABLE,
+        updatedSnapshot.positionFreshnessThresholdMilliseconds,
+        updatedSnapshot.positionExpirationThresholdMilliseconds);
+    updatedSnapshot.speedState = AdvanceState(
+        updatedSnapshot.speedState,
+        updatedSnapshot.speedState != GPS_UNAVAILABLE,
         ageMilliseconds,
         GPS_SPEED_FRESH_MS,
         GetSpeedExpirationThresholdMilliseconds(
-            latestSnapshot.speedState != GPS_UNAVAILABLE,
-            latestSnapshot.speedMetersPerSecond));
-    latestSnapshot.headingState = AdvanceState(
-        latestSnapshot.headingState,
-        latestSnapshot.headingState != GPS_UNAVAILABLE,
+            updatedSnapshot.speedState != GPS_UNAVAILABLE,
+            updatedSnapshot.speedMetersPerSecond));
+    updatedSnapshot.headingState = AdvanceState(
+        updatedSnapshot.headingState,
+        updatedSnapshot.headingState != GPS_UNAVAILABLE,
         ageMilliseconds,
         GPS_HEADING_FRESH_MS,
         GPS_HEADING_EXPIRE_MS);
 
-    latestSnapshot.positionAvailable =
-        IsOperational(latestSnapshot.positionState);
-    latestSnapshot.speedAvailable =
-        IsOperational(latestSnapshot.speedState);
-    latestSnapshot.headingAvailable =
-        IsOperational(latestSnapshot.headingState);
-    latestSnapshot.timestampAvailable =
-        latestSnapshot.positionAvailable ||
-        latestSnapshot.speedAvailable ||
-        latestSnapshot.headingAvailable;
+    updatedSnapshot.positionAvailable =
+        IsOperational(updatedSnapshot.positionState);
+    updatedSnapshot.speedAvailable =
+        IsOperational(updatedSnapshot.speedState);
+    updatedSnapshot.headingAvailable =
+        IsOperational(updatedSnapshot.headingState);
+    updatedSnapshot.timestampAvailable =
+        updatedSnapshot.positionAvailable ||
+        updatedSnapshot.speedAvailable ||
+        updatedSnapshot.headingAvailable;
+
+    portENTER_CRITICAL(&snapshotMux);
+    if (snapshotGeneration != observedGeneration)
+    {
+        portEXIT_CRITICAL(&snapshotMux);
+        return;
+    }
+    latestSnapshot = updatedSnapshot;
+    ++snapshotGeneration;
+    portEXIT_CRITICAL(&snapshotMux);
 
     LogStateTransition(
         "position",
         previousPositionState,
-        latestSnapshot.positionState);
+        updatedSnapshot.positionState);
     LogStateTransition(
         "speed",
         previousSpeedState,
-        latestSnapshot.speedState);
+        updatedSnapshot.speedState);
     LogStateTransition(
         "heading",
         previousHeadingState,
-        latestSnapshot.headingState);
+        updatedSnapshot.headingState);
 }
 
 // Retrieve the latest accepted snapshot, refreshing expiry states first.
 bool GPS_GetSnapshot(GPSMeasurementSnapshot &snapshot)
 {
     GPS_UpdateFreshness();
-    if (!hasSnapshot)
+    portENTER_CRITICAL(&snapshotMux);
+    const bool snapshotAvailable = hasSnapshot;
+    if (snapshotAvailable)
+    {
+        snapshot = latestSnapshot;
+    }
+    portEXIT_CRITICAL(&snapshotMux);
+
+    if (!snapshotAvailable)
     {
         snapshot = {};
         snapshot.positionState = GPS_UNAVAILABLE;
@@ -448,7 +489,6 @@ bool GPS_GetSnapshot(GPSMeasurementSnapshot &snapshot)
         return false;
     }
 
-    snapshot = latestSnapshot;
     if (!snapshot.positionAvailable)
     {
         snapshot.latitude = NAN;
