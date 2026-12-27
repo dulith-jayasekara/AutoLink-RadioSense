@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <sys/time.h>
 #include <time.h>
+#include <freertos/FreeRTOS.h>
 
 namespace
 {
@@ -28,6 +29,7 @@ namespace
     uint16_t remainingTimestampMilliseconds = 0;
     // millis() value from the last synchronization or accumulator update.
     uint32_t lastTimestampUpdateMillis = 0;
+    portMUX_TYPE timestampStateMux = portMUX_INITIALIZER_UNLOCKED;
 }
 
 // Parse an unsigned decimal timestamp without signs, whitespace, or overflow.
@@ -67,10 +69,12 @@ bool Time_ParsePhoneTimestamp(const String &text, uint64_t &timestampMillisecond
 
 void Time_Initialization()
 {
+    portENTER_CRITICAL(&timestampStateMux);
     clockSynchronized = false;
     currentTimestampSeconds = 0;
     remainingTimestampMilliseconds = 0;
     lastTimestampUpdateMillis = millis();
+    portEXIT_CRITICAL(&timestampStateMux);
     Serial.println("System clock waiting for phone time synchronization.");
 }
 
@@ -109,10 +113,12 @@ bool Time_Synchronization(uint64_t timestampMilliseconds)
 
     // Keep the accepted phone time as our beacon timestamp base. Subsequent
     // reads advance this value using the ESP32 monotonic millisecond counter.
+    portENTER_CRITICAL(&timestampStateMux);
     currentTimestampSeconds = seconds;
     remainingTimestampMilliseconds = static_cast<uint16_t>(remainingMilliseconds);
     lastTimestampUpdateMillis = millis();
     clockSynchronized = true;
+    portEXIT_CRITICAL(&timestampStateMux);
     Serial.print("System clock synchronized to Unix seconds: ");
     Serial.println(static_cast<uint32_t>(seconds));
     return true;
@@ -120,9 +126,11 @@ bool Time_Synchronization(uint64_t timestampMilliseconds)
 
 uint32_t Time_GetCurrentTimestamp()
 {
+    portENTER_CRITICAL(&timestampStateMux);
     // Zero indicates that time is unavailable or has not been synchronized.
     if (!clockSynchronized)
     {
+        portEXIT_CRITICAL(&timestampStateMux);
         return 0;
     }
 
@@ -136,20 +144,28 @@ uint32_t Time_GetCurrentTimestamp()
     remainingTimestampMilliseconds = static_cast<uint16_t>(accumulatedMilliseconds % 1000ULL);
     lastTimestampUpdateMillis = nowMillis;
 
-    if (currentTimestampSeconds < MIN_UNIX_TIMESTAMP_SECONDS || currentTimestampSeconds > UINT32_MAX)
+    const uint32_t timestamp =
+        currentTimestampSeconds < MIN_UNIX_TIMESTAMP_SECONDS ||
+        currentTimestampSeconds > UINT32_MAX
+            ? 0
+            : static_cast<uint32_t>(currentTimestampSeconds);
+    portEXIT_CRITICAL(&timestampStateMux);
+    if (timestamp == 0)
     {
         return 0;
     }
 
-    return static_cast<uint32_t>(currentTimestampSeconds);
+    return timestamp;
 }
 
 bool Time_GetCurrentTimestampMilliseconds(uint64_t &timestampMilliseconds)
 {
+    portENTER_CRITICAL(&timestampStateMux);
     // GPS fixes are compared in milliseconds, so this accessor has a bool
     // result to distinguish unavailable time from a valid timestamp value.
     if (!clockSynchronized)
     {
+        portEXIT_CRITICAL(&timestampStateMux);
         return false;
     }
 
@@ -163,12 +179,22 @@ bool Time_GetCurrentTimestampMilliseconds(uint64_t &timestampMilliseconds)
     remainingTimestampMilliseconds = static_cast<uint16_t>(accumulatedMilliseconds % 1000ULL);
     lastTimestampUpdateMillis = nowMillis;
 
-    if (currentTimestampSeconds < MIN_UNIX_TIMESTAMP_SECONDS || currentTimestampSeconds > UINT32_MAX)
+    const bool timestampIsValid =
+        currentTimestampSeconds >= MIN_UNIX_TIMESTAMP_SECONDS &&
+        currentTimestampSeconds <= UINT32_MAX;
+    if (timestampIsValid)
+    {
+        timestampMilliseconds =
+            currentTimestampSeconds * 1000ULL +
+            remainingTimestampMilliseconds;
+    }
+    portEXIT_CRITICAL(&timestampStateMux);
+
+    if (!timestampIsValid)
     {
         return false;
     }
 
-    timestampMilliseconds = currentTimestampSeconds * 1000ULL + remainingTimestampMilliseconds;
     return true;
 }
 
@@ -176,5 +202,8 @@ bool Time_IsSynchronized()
 {
     // This state is reset at startup and becomes true only after a successful
     // phone-time synchronization.
-    return clockSynchronized;
+    portENTER_CRITICAL(&timestampStateMux);
+    const bool synchronized = clockSynchronized;
+    portEXIT_CRITICAL(&timestampStateMux);
+    return synchronized;
 }

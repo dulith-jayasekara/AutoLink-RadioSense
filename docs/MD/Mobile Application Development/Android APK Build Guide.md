@@ -8,10 +8,10 @@ Build an installable Android APK for the Expo mobile app in `mobile-app/`.
 
 ## 2. Build steps
 
-Open PowerShell and change to the app directory:
+From the repository root, open PowerShell and change to the app directory:
 
 ```powershell
-cd "D:\AutoLink RadioSense\Multihop Routing\Programming\AutoLink RadioSense\mobile-app"
+Set-Location .\mobile-app
 ```
 
 Sign in to an Expo account with access to the project (`duliths-team`):

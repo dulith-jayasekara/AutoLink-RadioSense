@@ -13,10 +13,12 @@
 #include <WiFi.h>
 
 #include "../GPS Management/GPS_Manager.h"
+#include "../LoRa Management/LoRa_Manager.h"
 #include "Portal_Landing_Page.h"
 #include "Portal_Location_Page.h"
 #include "PortalTlsCertificate.h"
 #include "../Timestamp Management/Time_Manager.h"
+#include "../WiFi Management/Wifi_Manager.h"
 
 // Serve the HTTPS location page.
 void HandleRoot()
@@ -60,6 +62,38 @@ void HandleDownloadAppleProfile()
         PORTAL_CA_MOBILECONFIG,
         sizeof(PORTAL_CA_MOBILECONFIG) - 1
     );
+}
+
+// Report live device identity and the radio configuration used by initialization.
+void HandleDeviceInfo()
+{
+    ESPWebServer &server = Portal_GetHttpServer();
+    const LoRaConfiguration configuration = LoRa_GetConfiguration();
+    const String json =
+        String("{\"deviceType\":\"AutoLink RadioSense\",\"nodeId\":\"") +
+        NODE_ID +
+        "\",\"lora\":{\"available\":true,\"status\":\"" +
+        LoRa_StatusName(LoRa_GetStatus()) +
+        "\",\"configuration\":{\"frequencyHz\":" +
+        String(configuration.frequencyHz) +
+        ",\"bandwidthHz\":" +
+        String(configuration.bandwidthHz) +
+        ",\"spreadingFactor\":" +
+        String(configuration.spreadingFactor) +
+        ",\"codingRateDenominator\":" +
+        String(configuration.codingRateDenominator) +
+        ",\"txPowerDbm\":" +
+        String(configuration.txPowerDbm) +
+        ",\"syncWord\":" +
+        String(configuration.syncWord) +
+        ",\"preambleLength\":" +
+        String(configuration.preambleLength) +
+        ",\"crcEnabled\":" +
+        (configuration.crcEnabled ? "true" : "false") +
+        "}}}";
+
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", json);
 }
 
 // Receive and validate location and motion data from the phone.
