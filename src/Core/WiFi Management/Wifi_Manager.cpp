@@ -10,8 +10,8 @@ void WiFi_Initialization()
     // Configure ESP32 as a Wi-Fi Access Point
     WiFi.mode(WIFI_AP);
 
-    // Retrieve the MAC address of the SoftAP interface
-    NODE_ID = WiFi.softAPmacAddress();
+    // The beacon uses the station-interface MAC, not the SoftAP MAC.
+    NODE_ID = WiFi.macAddress();
     Serial.println("Node ID: " + NODE_ID);
 
     // Start broadcasting the WLAN

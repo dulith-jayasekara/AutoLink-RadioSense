@@ -4,6 +4,7 @@ export type WifiSnapshot = {
   status: WifiStatus;
   wifiEnabled: boolean;
   permissionGranted: boolean;
+  locationEnabled: boolean;
   ssid: string | null;
   bssid: string | null;
   phoneMac: string | null;
@@ -21,6 +22,8 @@ export type WifiSnapshot = {
 export type WifiInfoNativeModule = {
   startMonitoring(): Promise<WifiSnapshot>;
   getSnapshot(): Promise<WifiSnapshot>;
+  fetchDeviceInfo(): Promise<string>;
+  restartDevice(): Promise<void>;
   stopMonitoring(): Promise<void>;
   addListener(
     eventName: 'onWifiInfoChanged',
@@ -32,6 +35,7 @@ export const EMPTY_WIFI_SNAPSHOT: WifiSnapshot = {
   status: 'DISCONNECTED',
   wifiEnabled: false,
   permissionGranted: false,
+  locationEnabled: false,
   ssid: null,
   bssid: null,
   phoneMac: null,
@@ -79,8 +83,4 @@ export function formatDuration(startedAt: number | null, now = Date.now()): stri
   const minutes = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
   const remainingSeconds = (seconds % 60).toString().padStart(2, '0');
   return `${hours}:${minutes}:${remainingSeconds}`;
-}
-
-export function isAutoLinkNetwork(ssid: string | null): boolean {
-  return ssid?.startsWith('AUTOLINK-WIFI-') ?? false;
 }

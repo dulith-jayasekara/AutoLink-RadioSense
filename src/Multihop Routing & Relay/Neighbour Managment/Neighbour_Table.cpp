@@ -9,6 +9,8 @@
 #include "Neighbour_Management.h"
 
 #include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <math.h>
 #include <string.h>
 
@@ -26,9 +28,37 @@ static bool occupied[MAX_NEIGHBOURS] = {false};
 
 /** Number of occupied table slots. */
 static uint8_t neighbourCount = 0;
+static SemaphoreHandle_t neighbourTableMutex = nullptr;
 
 namespace
 {
+    class NeighbourTableLock
+    {
+    public:
+        NeighbourTableLock()
+            : locked(
+                  neighbourTableMutex != nullptr &&
+                  xSemaphoreTake(neighbourTableMutex, portMAX_DELAY) == pdTRUE)
+        {
+        }
+
+        ~NeighbourTableLock()
+        {
+            if (locked)
+            {
+                xSemaphoreGive(neighbourTableMutex);
+            }
+        }
+
+        bool IsLocked() const
+        {
+            return locked;
+        }
+
+    private:
+        bool locked;
+    };
+
     int FindFreeSlot()
     {
         for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
@@ -79,10 +109,59 @@ namespace
             static_cast<uint8_t>(GPS_UNAVAILABLE),
             false};
     }
+
+    void UpdateAllDisplacementsUnlocked(
+        int32_t currentLatitude,
+        int32_t currentLongitude)
+    {
+        for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
+        {
+            if (!occupied[i])
+            {
+                continue;
+            }
+
+            NeighbourEntry &entry = neighbourTable[i];
+            if (!NeighbourManagementInternal::HasPosition(
+                    entry.latitude,
+                    entry.longitude) ||
+                !NeighbourManagementInternal::HasPosition(
+                    currentLatitude,
+                    currentLongitude))
+            {
+                entry.displacement = NAN;
+            }
+            else
+            {
+                entry.displacement = calculateDisplacement(
+                    currentLatitude,
+                    currentLongitude,
+                    entry.latitude,
+                    entry.longitude);
+            }
+        }
+    }
 }
 
 void initializeNeighbourTable()
 {
+    if (neighbourTableMutex == nullptr)
+    {
+        neighbourTableMutex = xSemaphoreCreateMutex();
+    }
+    if (neighbourTableMutex == nullptr)
+    {
+        Serial.println("ERROR: Neighbour table mutex could not be created.");
+        return;
+    }
+
+    NeighbourTableLock lock;
+    if (!lock.IsLocked())
+    {
+        Serial.println("ERROR: Neighbour table could not be initialized.");
+        return;
+    }
+
     memset(neighbourTable, 0, sizeof(neighbourTable));
     memset(occupied, 0, sizeof(occupied));
 
@@ -176,6 +255,12 @@ bool addOrUpdateNeighbour(
         return false;
     }
 
+    NeighbourTableLock lock;
+    if (!lock.IsLocked())
+    {
+        return false;
+    }
+
     int index = findNeighbour(nodeID);
     const bool isNew = index < 0;
     bool replacingOldest = false;
@@ -255,36 +340,22 @@ void updateAllDisplacements(
     int32_t currentLatitude,
     int32_t currentLongitude)
 {
-    for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
+    NeighbourTableLock lock;
+    if (!lock.IsLocked())
     {
-        if (!occupied[i])
-        {
-            continue;
-        }
-
-        NeighbourEntry &entry = neighbourTable[i];
-        if (!NeighbourManagementInternal::HasPosition(
-                entry.latitude,
-                entry.longitude) ||
-            !NeighbourManagementInternal::HasPosition(
-                currentLatitude,
-                currentLongitude))
-        {
-            entry.displacement = NAN;
-        }
-        else
-        {
-            entry.displacement = calculateDisplacement(
-                currentLatitude,
-                currentLongitude,
-                entry.latitude,
-                entry.longitude);
-        }
+        return;
     }
+    UpdateAllDisplacementsUnlocked(currentLatitude, currentLongitude);
 }
 
 void removeExpiredNeighbours()
 {
+    NeighbourTableLock lock;
+    if (!lock.IsLocked())
+    {
+        return;
+    }
+
     const uint32_t now = millis();
 
     for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
@@ -321,12 +392,39 @@ void removeExpiredNeighbours()
         currentLatitude = static_cast<int32_t>(latitude * 10000000.0);
         currentLongitude = static_cast<int32_t>(longitude * 10000000.0);
     }
-    updateAllDisplacements(currentLatitude, currentLongitude);
+    UpdateAllDisplacementsUnlocked(currentLatitude, currentLongitude);
 }
 
 uint8_t getNeighbourCount()
 {
     return neighbourCount;
+}
+
+bool copyNeighbourTableEntries(
+    NeighbourEntry entries[],
+    uint8_t capacity,
+    uint8_t &entryCount)
+{
+    entryCount = 0;
+    if (entries == nullptr && capacity > 0)
+    {
+        return false;
+    }
+
+    NeighbourTableLock lock;
+    if (!lock.IsLocked() || capacity < neighbourCount)
+    {
+        return false;
+    }
+
+    for (uint8_t i = 0; i < MAX_NEIGHBOURS; ++i)
+    {
+        if (occupied[i])
+        {
+            entries[entryCount++] = neighbourTable[i];
+        }
+    }
+    return true;
 }
 
 void printNeighbourTable()

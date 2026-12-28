@@ -136,6 +136,12 @@ void removeExpiredNeighbours();
 /** Return the number of currently occupied neighbour slots. */
 uint8_t getNeighbourCount();
 
+/** Copy all occupied entries as one consistent read-only table snapshot. */
+bool copyNeighbourTableEntries(
+    NeighbourEntry entries[],
+    uint8_t capacity,
+    uint8_t &entryCount);
+
 /** Print the complete active table to the Serial Monitor. */
 void printNeighbourTable();
 
@@ -147,12 +153,10 @@ namespace NeighbourManagementInternal
 {
     bool HasPosition(int32_t latitude, int32_t longitude);
     void InitializeReceptionStatistics(NeighbourEntry &entry);
-    void UpdateReceptionStatistics(
-        NeighbourEntry &entry,
-        uint16_t sequenceDifference);
-
+    void UpdateReceptionStatistics(NeighbourEntry &entry, uint16_t sequenceDifference);
     void InitializeNeighbourGPS(NeighbourEntry &entry);
     void InvalidateNeighbourGPS(NeighbourEntry &entry);
+    
     void UpdateNeighbourGPS(
         NeighbourEntry &entry,
         BeaconGPSFreshnessInfo &storedFreshness,
@@ -165,9 +169,8 @@ namespace NeighbourManagementInternal
         uint16_t speed,
         int32_t currentLatitude,
         int32_t currentLongitude);
-    void RefreshNeighbourGPS(
-        NeighbourEntry &entry,
-        BeaconGPSFreshnessInfo &storedFreshness);
+    
+    void RefreshNeighbourGPS(NeighbourEntry &entry, BeaconGPSFreshnessInfo &storedFreshness);
     void PrintNeighbourTable(
         const NeighbourEntry neighbourTable[],
         const BeaconGPSFreshnessInfo neighbourGPSFreshness[],

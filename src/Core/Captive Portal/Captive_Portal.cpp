@@ -48,6 +48,7 @@ void CaptivePortal_Initialization()
     httpServer.on("/", HTTP_GET, HandleHttpLanding);
     httpServer.on("/portal-ca.crt", HTTP_GET, HandleDownloadPortalCA);
     httpServer.on("/portal-ca.mobileconfig", HTTP_GET, HandleDownloadAppleProfile);
+    httpServer.on("/api/device-info", HTTP_GET, HandleDeviceInfo);
     httpServer.on("/generate_204", HTTP_GET, HandleHttpLanding);
     httpServer.on("/gen_204", HTTP_GET, HandleHttpLanding);
     httpServer.on("/hotspot-detect.html", HTTP_GET, HandleHttpLanding);

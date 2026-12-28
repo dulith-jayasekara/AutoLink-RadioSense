@@ -19,6 +19,7 @@ void HandleRoot();
 void HandleHttpLanding();
 void HandleDownloadPortalCA();
 void HandleDownloadAppleProfile();
+void HandleDeviceInfo();
 void HandleLocation();
 void HandlePhoneTimestamp();
 void HandleNotFound();

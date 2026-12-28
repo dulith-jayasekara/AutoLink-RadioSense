@@ -1,9 +1,15 @@
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { IconButton, Screen } from '../../components';
-import { getSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
+import { getSelfNodeName, loadSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
+import {
+  formatLoRaFrequency,
+  getLoRaStatusLabel,
+  getLoRaStatusTone,
+  useLoRaStatus,
+} from '../../loraStatus';
 import { useTheme } from '../../theme';
 
 const shortcuts = [
@@ -20,26 +26,59 @@ const shortcuts = [
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const { state: loraState } = useLoRaStatus();
   const [selfNodeName, setSelfNodeName] = useState(getSelfNodeName());
+  const [nameLoaded, setNameLoaded] = useState(false);
   const [editingSelfNode, setEditingSelfNode] = useState(false);
   const [editedName, setEditedName] = useState(selfNodeName);
   const [nameError, setNameError] = useState('');
+  const [nameStorageError, setNameStorageError] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadSelfNodeName()
+      .then((name) => {
+        if (active) {
+          setSelfNodeName(name);
+          setEditedName(name);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setNameStorageError(errorMessage(error));
+      })
+      .finally(() => {
+        if (active) setNameLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function openNameEditor() {
     setEditedName(selfNodeName);
-    setNameError('');
+    setNameError(nameStorageError ? 'The saved name could not be loaded. Enter a name and save it again.' : '');
     setEditingSelfNode(true);
   }
 
-  function saveName() {
+  async function saveName() {
     if (!/^[A-Za-z0-9]{2,8}$/.test(editedName)) {
       setNameError('Use 2 to 8 letters or numbers. Spaces and symbols are not allowed.');
       return;
     }
 
-    saveSelfNodeName(editedName);
-    setSelfNodeName(editedName);
-    setEditingSelfNode(false);
+    setSavingName(true);
+    try {
+      await saveSelfNodeName(editedName);
+      setSelfNodeName(editedName);
+      setNameStorageError(null);
+      setEditingSelfNode(false);
+    } catch (error) {
+      setNameError(`Could not save the self node name: ${errorMessage(error)}`);
+    } finally {
+      setSavingName(false);
+    }
   }
 
   return (
@@ -49,17 +88,17 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Edit self node name ${selfNodeName}`}
           onPress={openNameEditor}
-          style={{ flex: 1, minWidth: 0, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+          disabled={!nameLoaded}
+          style={{ flex: 1, minWidth: 0, minHeight: 42, justifyContent: 'center' }}
         >
           <Text numberOfLines={1} style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>{selfNodeName}</Text>
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700', marginTop: 2 }}>
+            NodeID: {loraState.connectionStatus === 'Connected'
+              ? loraState.nodeId ?? 'Unavailable'
+              : 'Not connected to ESP32'}
+          </Text>
         </Pressable>
-        <View
-          accessibilityLabel="LoRa connection status: demo online"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 32, borderRadius: 16, backgroundColor: colors.successSoft }}
-        >
-          <Ionicons name="radio-outline" size={14} color={colors.success} />
-          <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>LoRa · Demo online</Text>
-        </View>
+        <LoRaStatusIndicator status={loraState.status} />
         <IconButton name="notifications-outline" badge onPress={() => router.push('/hazards')} />
       </View>
       <View style={{ paddingHorizontal: 20, marginTop: 4, marginBottom: 10 }}>
@@ -101,7 +140,13 @@ export default function HomeScreen() {
                   <Ionicons name={item.icon} size={21} color={item.danger ? colors.danger : item.accent ? colors.accent : colors.primary} />
                 </View>
                 <Text style={{ color: colors.text, fontWeight: '800', marginTop: 12, fontSize: 14 }}>{item.title}</Text>
-                <Text style={{ color: colors.textMuted, marginTop: 3, fontSize: 11 }}>{item.subtitle}</Text>
+                <Text style={{ color: colors.textMuted, marginTop: 3, fontSize: 11 }}>
+                  {item.route === '/lora' ? (
+                    loraState.connectionStatus === 'Connected'
+                      ? `${formatLoRaFrequency(loraState.configuration)} · ${getLoRaStatusLabel(loraState.status)}`
+                      : getLoRaStatusLabel(loraState.status)
+                  ) : item.subtitle}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -130,11 +175,11 @@ export default function HomeScreen() {
               Use 2-8 alphanumeric characters. The name is for local display only.
             </Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
-              <Pressable onPress={() => setEditingSelfNode(false)} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable disabled={savingName} onPress={() => setEditingSelfNode(false)} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.text, fontWeight: '800' }}>Cancel</Text>
               </Pressable>
-              <Pressable onPress={saveName} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save name</Text>
+              <Pressable disabled={savingName} onPress={() => void saveName()} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: savingName ? 0.6 : 1 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{savingName ? 'Saving…' : 'Save name'}</Text>
               </Pressable>
             </View>
           </View>
@@ -142,4 +187,30 @@ export default function HomeScreen() {
       </Modal>
     </Screen>
   );
+}
+
+function LoRaStatusIndicator({ status }: { status: 'initializing' | 'operational' | 'unavailable' | 'error' | 'unknown' }) {
+  const { colors } = useTheme();
+  const tone = getLoRaStatusTone(status);
+  const statusColors = {
+    success: { background: colors.successSoft, foreground: colors.success },
+    warning: { background: colors.warningSoft, foreground: colors.warning },
+    neutral: { background: colors.primarySoft, foreground: colors.primary },
+    danger: { background: colors.dangerSoft, foreground: colors.danger },
+  }[tone];
+  const label = getLoRaStatusLabel(status);
+
+  return (
+    <View
+      accessibilityLabel={`LoRa status: ${label}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 32, borderRadius: 16, backgroundColor: statusColors.background }}
+    >
+      <Ionicons name="radio-outline" size={14} color={statusColors.foreground} />
+      <Text style={{ color: statusColors.foreground, fontSize: 11, fontWeight: '800' }}>LoRa · {label}</Text>
+    </View>
+  );
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
