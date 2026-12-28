@@ -15,6 +15,7 @@
 #include "Hazard Memory Network/Hazard_Repository.h"
 #include "Multihop Routing & Relay/Beacon Management/beacon.h"
 #include "Multihop Routing & Relay/Neighbour Managment/Neighbour_Management.h"
+#include "Multihop Routing & Relay/Neighbour Managment/Neighbour_Snapshot.h"
 
 HazardRepository hazardRepository;
 
@@ -54,6 +55,7 @@ void setup()
     // Initialize Wi-Fi connectivity
     WiFi_Initialization();
     DeviceControl_Initialization();
+    NeighbourSnapshot_Initialization();
     CaptivePortal_Initialization();
 
     // Route-aware hazard filtering: load the stored route and print its information.
