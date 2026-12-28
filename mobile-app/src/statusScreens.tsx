@@ -3,6 +3,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 import { Card, Header, Row, Screen, StatusBadge } from './components';
 import { useTheme } from './theme';
+import { GpsStatusScreen } from './GpsStatusScreen';
+import { BatteryStatusScreen } from './BatteryStatusScreen';
 
 export function StatusScreen({ title, kind }: { title: string; kind: 'gps' | 'battery' }) {
   const { colors } = useTheme();
@@ -40,4 +42,9 @@ export function StatusScreen({ title, kind }: { title: string; kind: 'gps' | 'ba
       </View>
     </Screen>
   );
+}
+export function StatusScreen(props: { title: string; kind: 'lora' | 'gps' | 'battery' }) {
+  if (props.kind === 'gps') return <GpsStatusScreen />;
+  if (props.kind === 'battery') return <BatteryStatusScreen />;
+  return <SampleStatusScreen {...props} />;
 }
