@@ -9,10 +9,6 @@
 
 #define SERIAL_BAUD_RATE 115200
 #define START_DELAY 5000
-#define CAPTIVE_PORTAL_PORT 80
-#define CAPTIVE_PORTAL_HTTPS_PORT 443
-#define DNS_PORT 53
-
 // GPS limits and freshness parameters are provisional; validate with field data.
 constexpr double GPS_MIN_SPEED_MPS = 0.0;
 constexpr double GPS_MAX_SPEED_KMPH = 100.0;

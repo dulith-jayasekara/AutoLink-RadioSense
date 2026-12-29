@@ -1,14 +1,14 @@
 #include "Device_Control.h"
 
 #include <Arduino.h>
-#include <ESPWebServer.hpp>
+#include <WebServer.h>
 
 namespace
 {
     constexpr uint16_t DEVICE_CONTROL_PORT = 8081;
     constexpr uint32_t RESTART_DELAY_MS = 500;
 
-    ESPWebServer deviceControlServer(DEVICE_CONTROL_PORT);
+    WebServer deviceControlServer(DEVICE_CONTROL_PORT);
     bool restartPending = false;
     uint32_t restartAt = 0;
 

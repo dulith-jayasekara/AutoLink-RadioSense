@@ -1,9 +1,9 @@
 #include "Neighbour_Snapshot.h"
 
 #include <Arduino.h>
-#include <ESPWebServer.hpp>
 #include <math.h>
 #include <stdio.h>
+#include <WebServer.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -17,7 +17,7 @@ namespace
     constexpr size_t MAX_ENTRY_JSON_SIZE = 512;
     constexpr size_t RESPONSE_HEADER_SIZE = 128;
 
-    ESPWebServer neighbourSnapshotServer(NEIGHBOUR_SNAPSHOT_PORT);
+    WebServer neighbourSnapshotServer(NEIGHBOUR_SNAPSHOT_PORT);
 
     bool FormatFloat(float value, char output[], size_t outputSize)
     {

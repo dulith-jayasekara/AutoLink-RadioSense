@@ -81,7 +81,7 @@ export function MapScreen({ alerts = [] }: { alerts?: MapAlert[] }) {
         setPermission(status === 'granted' ? 'Granted' : 'Denied');
         if (status !== 'granted') return;
         const sub = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 5000, distanceInterval: 0 },
+          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
           (loc) => setGps({ latitude: loc.coords.latitude, longitude: loc.coords.longitude }),
         );
         if (active) subscription = sub;

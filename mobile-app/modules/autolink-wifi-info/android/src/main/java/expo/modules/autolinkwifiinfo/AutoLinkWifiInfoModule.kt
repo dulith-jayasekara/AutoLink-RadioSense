@@ -53,6 +53,18 @@ class AutoLinkWifiInfoModule : Module() {
       restartDevice()
     }
 
+    AsyncFunction("startGpsSharing") {
+      startGpsSharing()
+    }
+
+    AsyncFunction("stopGpsSharing") {
+      stopGpsSharing()
+    }
+
+    AsyncFunction("getGpsSharingState") {
+      gpsSharingState()
+    }
+
     AsyncFunction("stopMonitoring") {
       stopMonitoring()
     }
@@ -329,6 +341,71 @@ class AutoLinkWifiInfoModule : Module() {
     } finally {
       connection.disconnect()
     }
+  }
+
+  private fun startGpsSharing() {
+    val app = context()
+    val hasFineLocation =
+      app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    val hasCoarseLocation =
+      app.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    if ((!hasFineLocation && !hasCoarseLocation) ||
+      (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        app.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) !=
+        PackageManager.PERMISSION_GRANTED)
+    ) {
+      throw IllegalStateException("Grant foreground and background location permission before enabling GPS sharing.")
+    }
+
+    val preferences = GpsSharingPrefs.preferences(app)
+    preferences.edit()
+      .putBoolean(GpsSharingPrefs.KEY_ENABLED, true)
+      .remove(GpsSharingPrefs.KEY_LAST_ERROR)
+      .apply()
+
+    val intent = Intent(app, GpsLocationService::class.java)
+      .setAction(GpsSharingPrefs.ACTION_START)
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        app.startForegroundService(intent)
+      } else {
+        app.startService(intent)
+      }
+    } catch (exception: Exception) {
+      preferences.edit().putBoolean(GpsSharingPrefs.KEY_ENABLED, false).apply()
+      throw exception
+    }
+  }
+
+  private fun stopGpsSharing() {
+    val app = context()
+    GpsSharingPrefs.preferences(app).edit()
+      .putBoolean(GpsSharingPrefs.KEY_ENABLED, false)
+      .apply()
+    app.stopService(Intent(app, GpsLocationService::class.java))
+  }
+
+  private fun gpsSharingState(): Map<String, Any?> {
+    val preferences = GpsSharingPrefs.preferences(context())
+    return mapOf(
+      "enabled" to preferences.getBoolean(GpsSharingPrefs.KEY_ENABLED, false),
+      "serviceRunning" to preferences.getBoolean(GpsSharingPrefs.KEY_SERVICE_RUNNING, false),
+      "latitude" to preferences.getString(GpsSharingPrefs.KEY_LATITUDE, null)?.toDoubleOrNull(),
+      "longitude" to preferences.getString(GpsSharingPrefs.KEY_LONGITUDE, null)?.toDoubleOrNull(),
+      "accuracy" to preferences.getFloat(GpsSharingPrefs.KEY_ACCURACY, Float.NaN)
+        .takeUnless { it.isNaN() }?.toDouble(),
+      "speed" to if (preferences.getBoolean("has_speed", false))
+        preferences.getFloat(GpsSharingPrefs.KEY_SPEED, 0f).toDouble() else null,
+      "heading" to if (preferences.getBoolean("has_heading", false))
+        preferences.getFloat(GpsSharingPrefs.KEY_HEADING, 0f).toDouble() else null,
+      "lastFixAt" to preferences.getLong(GpsSharingPrefs.KEY_LAST_FIX_AT, 0L)
+        .takeIf { it > 0L },
+      "lastUploadAt" to preferences.getLong(GpsSharingPrefs.KEY_LAST_UPLOAD_AT, 0L)
+        .takeIf { it > 0L },
+      "lastError" to preferences.getString(GpsSharingPrefs.KEY_LAST_ERROR, null),
+    )
   }
 
   private fun connectedAutoLinkNetwork(): Network {

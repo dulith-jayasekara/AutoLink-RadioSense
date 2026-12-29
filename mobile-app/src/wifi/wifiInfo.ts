@@ -24,11 +24,27 @@ export type WifiInfoNativeModule = {
   getSnapshot(): Promise<WifiSnapshot>;
   fetchDeviceInfo(): Promise<string>;
   restartDevice(): Promise<void>;
+  startGpsSharing(): Promise<void>;
+  stopGpsSharing(): Promise<void>;
+  getGpsSharingState(): Promise<GpsSharingState>;
   stopMonitoring(): Promise<void>;
   addListener(
     eventName: 'onWifiInfoChanged',
     listener: (snapshot: WifiSnapshot) => void,
   ): { remove(): void };
+};
+
+export type GpsSharingState = {
+  enabled: boolean;
+  serviceRunning: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  accuracy: number | null;
+  speed: number | null;
+  heading: number | null;
+  lastFixAt: number | null;
+  lastUploadAt: number | null;
+  lastError: string | null;
 };
 
 export const EMPTY_WIFI_SNAPSHOT: WifiSnapshot = {

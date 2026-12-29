@@ -2,7 +2,7 @@
   "expo": {
     "name": "AutoLink RadioSense",
     "slug": "autolink-radiosense",
-    "version": "1.0.9",
+    "version": "1.1.1",
     "orientation": "portrait",
     "scheme": "autolink",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.duliths.autolinkradiosense",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/icon.png"
@@ -25,6 +25,14 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "Allow AutoLink RadioSense to share your GPS location with your vehicle node while the app is in use or in the background."
+        }
+      ],
       "./plugins/withLoraLocalHttp"
     ],
     "extra": {

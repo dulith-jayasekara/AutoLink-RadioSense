@@ -6,7 +6,7 @@
 #include <freertos/task.h>
 
 #include "../include/Config.h"
-#include "Core/Captive Portal/Captive_Portal.h"
+#include "Core/Device API/Device_Api.h"
 #include "Core/Device Control/Device_Control.h"
 #include "Core/GPS Management/GPS_Manager.h"
 #include "Core/LoRa Management/LoRa_Manager.h"
@@ -21,16 +21,15 @@ HazardRepository hazardRepository;
 
 namespace
 {
-    constexpr uint32_t CAPTIVE_PORTAL_TASK_STACK_SIZE = 12288;
-    constexpr UBaseType_t CAPTIVE_PORTAL_TASK_PRIORITY = 1;
-    constexpr BaseType_t CAPTIVE_PORTAL_TASK_CORE = 0;
+    constexpr uint32_t DEVICE_API_TASK_STACK_SIZE = 12288;
+    constexpr UBaseType_t DEVICE_API_TASK_PRIORITY = 1;
+    constexpr BaseType_t DEVICE_API_TASK_CORE = 0;
 
-    void CaptivePortalServiceTask(void *)
+    void DeviceApiServiceTask(void *)
     {
         for (;;)
         {
-            // HTTPS handshakes can block; keep portal service off the LoRa loop.
-            CaptivePortal_HandleClient();
+            DeviceApi_HandleClient();
             vTaskDelay(pdMS_TO_TICKS(1));
         }
     }
@@ -56,7 +55,7 @@ void setup()
     WiFi_Initialization();
     DeviceControl_Initialization();
     NeighbourSnapshot_Initialization();
-    CaptivePortal_Initialization();
+    DeviceApi_Initialization();
 
     // Route-aware hazard filtering: load the stored route and print its information.
     RouteAware_Init();
@@ -95,24 +94,24 @@ void setup()
     }
 
     const BaseType_t taskCreated = xTaskCreatePinnedToCore(
-        CaptivePortalServiceTask,
-        "captive-portal",
-        CAPTIVE_PORTAL_TASK_STACK_SIZE,
+        DeviceApiServiceTask,
+        "device-api",
+        DEVICE_API_TASK_STACK_SIZE,
         nullptr,
-        CAPTIVE_PORTAL_TASK_PRIORITY,
+        DEVICE_API_TASK_PRIORITY,
         nullptr,
-        CAPTIVE_PORTAL_TASK_CORE);
+        DEVICE_API_TASK_CORE);
     if (taskCreated != pdPASS)
     {
         Serial.println(
-            "ERROR: Captive portal task could not start; "
+            "ERROR: Mobile device API task could not start; "
             "LoRa beacon processing remains on the main loop.");
     }
 }
 
 
 void loop() {
-    // Keep device-control requests responsive without servicing HTTPS here.
+    // Keep device-control requests responsive without servicing them here.
     DeviceControl_HandleClient();
     GPS_UpdateFreshness();
     // Route-aware hazard filtering:
