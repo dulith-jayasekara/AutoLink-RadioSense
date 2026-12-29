@@ -2,7 +2,7 @@
   "expo": {
     "name": "AutoLink RadioSense",
     "slug": "autolink-radiosense",
-    "version": "1.0.0",
+    "version": "1.0.9",
     "orientation": "portrait",
     "scheme": "autolink",
     "icon": "./assets/icon.png",
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.duliths.autolinkradiosense",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/icon.png"

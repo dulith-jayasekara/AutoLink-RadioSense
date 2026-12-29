@@ -16,7 +16,7 @@ const shortcuts = [
   { title: 'LoRa Status', subtitle: '433 MHz connected', icon: 'radio-outline' as const, route: '/lora', group: 'Device Status' },
   { title: 'WiFi Status', subtitle: 'Node network', icon: 'wifi-outline' as const, route: '/wifi', group: 'Device Status' },
   { title: 'GPS Status', subtitle: 'Location available', icon: 'navigate-outline' as const, route: '/gps', group: 'Device Status' },
-  { title: 'Battery Status', subtitle: 'Hardware demo', icon: 'battery-half-outline' as const, route: '/battery', group: 'Device Status' },
+  { title: 'Battery Status', subtitle: "This phone's battery", icon: 'battery-half-outline' as const, route: '/battery', group: 'Device Status' },
   { title: 'Neighbours', subtitle: '3 nearby nodes', icon: 'git-network-outline' as const, route: '/(tabs)/neighbours', group: 'Network Information' },
   { title: 'Hazard Database', subtitle: '12 saved records', icon: 'albums-outline' as const, route: '/(tabs)/hazards', group: 'Network Information' },
   { title: 'Report Hazard', subtitle: 'Create road alert', icon: 'warning-outline' as const, route: '/report-hazard', group: 'Driver Actions', accent: true },

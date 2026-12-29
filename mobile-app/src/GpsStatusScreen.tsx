@@ -13,7 +13,7 @@ export function GpsStatusScreen() {
   const [fix, setFix] = useState<Location.LocationObject | null>(null);
   const [permission, setPermission] = useState('Checking');
   const [error, setError] = useState('');
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -45,7 +45,7 @@ export function GpsStatusScreen() {
     };
   }, []);
 
-  const age = fix ? Math.max(0, Math.round((now - fix.timestamp) / 1000)) : null;
+  const age = fix && now !== null ? Math.max(0, Math.round((now - fix.timestamp) / 1000)) : null;
   const fresh = age !== null && age <= STALE_AFTER_S;
   const c = fix?.coords;
   const rows = [
@@ -74,7 +74,7 @@ export function GpsStatusScreen() {
               {fresh ? 'GPS fix OK' : fix ? 'Position is old' : 'No GPS fix yet'}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 3 }}>
-              {error || (permission === 'Denied' ? 'Allow location access in the phone settings' : 'Updates about every 5 seconds')}
+              {error || (permission === 'Denied' ? 'Allow location access in your device or browser settings' : 'Updates about every 5 seconds')}
             </Text>
           </View>
           <StatusBadge label={fresh ? 'LIVE' : 'WAIT'} tone={fresh ? 'success' : 'warning'} />
