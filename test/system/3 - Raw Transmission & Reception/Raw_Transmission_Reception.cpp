@@ -5,33 +5,10 @@
 #include "../../../include/Config.h"
 #include "../../../src/Core/LoRa Management/LoRa_Manager.h"
 
-/* 
-  --------------------------------------------------
-  Raw LoRa TX/RX Communication System Test
-  AutoLink RadioSense
-  --------------------------------------------------
-  Select the role of this ESP32:
- 
-  For transmitter:
-  #define NODE_ROLE_TX
- 
-  For receiver:
-  #define NODE_ROLE_RX
-*/
-
-#define NODE_ROLE_TX
-
-// --------------------------------------------------
-// Transmitter variables
-// --------------------------------------------------
-
-#ifdef NODE_ROLE_TX
-
+// Stagger transmissions so nodes booting together can hear each other.
+constexpr unsigned long TX_INTERVAL_MS = 5000;
+unsigned long lastTxTime = 0;
 unsigned long packetNumber = 0;
-
-#endif
-
-#ifdef NODE_ROLE_RX
 
 constexpr size_t PREDEFINED_PACKET_COUNT = 10;
 static_assert(PREDEFINED_PACKET_COUNT > 0, "At least one packet must be collected.");
@@ -48,13 +25,11 @@ struct PacketRecord
 PacketRecord packetRecords[PREDEFINED_PACKET_COUNT];
 size_t packetCount = 0;
 unsigned long testStartTime = 0;
-bool testComplete = false;
+void transmitPacket();
 
 void processReceivedPacket(int packetSize);
 void printPacket(const PacketRecord &packet, size_t packetNumber);
 void printStatistics();
-
-#endif
 
 
 void setup()
@@ -72,47 +47,30 @@ void setup()
     //Existing LoRa initialization function from LoRa_Manager.cpp
     LoRa_Initialization();
 
-    // --------------------------------------------------
-    // Configure receiver
-    // --------------------------------------------------
-
-#ifdef NODE_ROLE_RX
-
     testStartTime = millis();
-    LoRa.receive();
-
-    Serial.println("Node Role: RECEIVER");
-    Serial.print("Collecting ");
-    Serial.print(PREDEFINED_PACKET_COUNT);
-    Serial.println(" packets before analysis.");
-    Serial.println("Waiting for packets...");
-    Serial.println();
-
-#endif
-
-
-    // --------------------------------------------------
-    // Configure transmitter
-    // --------------------------------------------------
-
-#ifdef NODE_ROLE_TX
-
-    Serial.println("Node Role: TRANSMITTER");
-    Serial.println("Starting packet transmission...");
-    Serial.println();
-
-#endif
+    lastTxTime = testStartTime - random(TX_INTERVAL_MS);
+    Serial.println("TX/RX active. Listening between transmissions.");
 }
 
 
 void loop()
 {
-    // ==================================================
-    // TRANSMITTER
-    // ==================================================
+    int packetSize = LoRa.parsePacket();
+    if (packetSize > 0)
+    {
+        processReceivedPacket(packetSize);
+    }
 
-#ifdef NODE_ROLE_TX
+    if (millis() - lastTxTime >= TX_INTERVAL_MS)
+    {
+        lastTxTime = millis();
+        transmitPacket();
+    }
+}
 
+
+void transmitPacket()
+{
     packetNumber++;
 
     Serial.println("----------------------------------------");
@@ -129,11 +87,13 @@ void loop()
 
     Serial.println("Transmitting...");
 
-    LoRa.beginPacket();
-
-    LoRa.print(message);
-
-    int result = LoRa.endPacket();
+    int result = 0;
+    if (LoRa.beginPacket())
+    {
+        LoRa.print(message);
+        result = LoRa.endPacket();
+    }
+    LoRa.parsePacket(); // Resume single-packet polling immediately.
 
     if (result == 1)
     {
@@ -146,41 +106,14 @@ void loop()
 
     Serial.println("----------------------------------------");
     Serial.println();
-
-    // Send one packet every 5 seconds
-    delay(5000);
-
-#endif
-
-
-    // ==================================================
-    // RECEIVER
-    // ==================================================
-
-#ifdef NODE_ROLE_RX
-
-    if (testComplete)
-    {
-        delay(1000);
-        return;
-    }
-
-    int packetSize = LoRa.parsePacket();
-
-    if (packetSize)
-    {
-        processReceivedPacket(packetSize);
-    }
-
-#endif
 }
 
-#ifdef NODE_ROLE_RX
 
 void processReceivedPacket(int packetSize)
 {
     PacketRecord &packet = packetRecords[packetCount];
     packet.receptionTime = millis();
+    packet.payload = "";
     packet.payload.reserve(packetSize);
     packet.packetSize = packetSize;
 
@@ -192,21 +125,22 @@ void processReceivedPacket(int packetSize)
     packet.rssi = LoRa.packetRssi();
     packet.snr = LoRa.packetSnr();
     ++packetCount;
+    LoRa.parsePacket(); // Restart reception before printing.
 
     printPacket(packet, packetCount);
 
     if (packetCount == PREDEFINED_PACKET_COUNT)
     {
-        LoRa.sleep();
         printStatistics();
-        testComplete = true;
+        packetCount = 0;
+        testStartTime = packet.receptionTime;
     }
 }
 
 void printPacket(const PacketRecord &packet, size_t packetNumber)
 {
     Serial.println("----------------------------------------");
-    Serial.print("PACKET ");
+    Serial.print("Received packet ");
     Serial.print(packetNumber);
     Serial.print(" OF ");
     Serial.println(PREDEFINED_PACKET_COUNT);
@@ -323,7 +257,5 @@ void printStatistics()
     Serial.println(" bit/s");
 
     Serial.println("========================================");
-    Serial.println("Packet collection complete; LoRa radio is asleep.");
+    Serial.println("Listening for the next batch.");
 }
-
-#endif
