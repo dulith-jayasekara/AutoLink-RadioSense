@@ -1,3 +1,4 @@
+#include "SerialSection.h"
 #include "beacon.h"
 
 #include <Arduino.h>
@@ -278,6 +279,7 @@ bool transmitBeacon(BeaconPacket &packet)
     serializeBeacon(packet, payload);
 
     // Print the values for debugging.
+    SerialSection::begin();
     Serial.println("Transmitting beacon:");
     printBeacon(packet);
 
@@ -288,6 +290,7 @@ bool transmitBeacon(BeaconPacket &packet)
         Serial.println(
             "Beacon transmission failed: could not start packet."
         );
+        SerialSection::divider();
         return false;
     }
 
@@ -299,17 +302,20 @@ bool transmitBeacon(BeaconPacket &packet)
     // With the standard LoRa library in blocking mode,
     // a result of 1 indicates success.
     const int result = LoRa.endPacket();
+    LoRa.parsePacket();
 
     // Check that the complete payload was written and the
     // library reported successful transmission.
     if (bytesWritten != sizeof(payload) || result != 1)
     {
         Serial.println("Beacon transmission failed.");
+        SerialSection::divider();
         return false;
     }
 
     Serial.println();
     Serial.println("Beacon transmitted successfully.");
+    SerialSection::divider();
     return true;
 }
 
@@ -323,7 +329,7 @@ bool receiveBeacon(BeaconPacket &packet, BeaconReceptionInfo &receptionInfo)
 
     if (packetSize == 0)
     {
-        // Nothing to process during this function call.
+        // Keep listening without restarting the receiver on every poll.
         return false;
     }
 
@@ -337,6 +343,7 @@ bool receiveBeacon(BeaconPacket &packet, BeaconReceptionInfo &receptionInfo)
             LoRa.read();
         }
 
+        LoRa.parsePacket();
         Serial.print("Ignored packet with invalid size: ");
         Serial.print(packetSize);
         Serial.println(" bytes.");
@@ -353,12 +360,21 @@ bool receiveBeacon(BeaconPacket &packet, BeaconReceptionInfo &receptionInfo)
         // Verify that another byte is available before reading.
         if (!LoRa.available())
         {
+            LoRa.parsePacket();
             Serial.println("Ignored incomplete beacon packet.");
             return false;
         }
 
         payload[index] = static_cast<uint8_t>(LoRa.read());
     }
+
+    // RSSI indicates the received signal strength.
+    // A value closer to zero generally means a stronger signal.
+    receptionInfo.rssi = static_cast<int16_t>(LoRa.packetRssi());
+    receptionInfo.snr = LoRa.packetSnr();
+
+    // Resume listening before decoding and serial output.
+    LoRa.parsePacket();
 
     // Convert the byte array into the BeaconPacket structure.
     deserializeBeacon(payload, packet);
@@ -372,27 +388,14 @@ bool receiveBeacon(BeaconPacket &packet, BeaconReceptionInfo &receptionInfo)
         return false;
     }
 
-    // RSSI indicates the received signal strength.
-    // A value closer to zero generally means a stronger signal.
-    receptionInfo.rssi = static_cast<int16_t>(LoRa.packetRssi());
-    receptionInfo.snr = LoRa.packetSnr();
-
-    Serial.print("  RSSI: ");
-    Serial.print(receptionInfo.rssi);
-    Serial.println(" dBm");
-
-    // SNR indicates the signal-to-noise ratio.
-    // It provides additional information about reception quality.
-    Serial.print("  SNR: ");
-    Serial.print(receptionInfo.snr, 2);
-    Serial.println(" dB");
-
     // The beacon passed the size and packet-type checks.
     return true;
 }
 
 void extractBeaconInformation(const BeaconPacket &packet)
 {
+    SerialSection::begin();
     Serial.println("Received beacon:");
     printBeacon(packet);
+    SerialSection::divider();
 }

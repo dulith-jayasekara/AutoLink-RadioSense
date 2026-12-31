@@ -1,3 +1,4 @@
+#include "SerialSection.h"
 #include "beacon.h"
 
 #include <Arduino.h>
@@ -124,6 +125,7 @@ void handleBeaconTransmission(
             ? speed
             : GPS_SPEED_UNAVAILABLE;
 
+        SerialSection::begin();
         Serial.println("Adaptive Beacon Transmission");
         if (speedAvailable && speed != GPS_SPEED_UNAVAILABLE)
         {
@@ -139,7 +141,7 @@ void handleBeaconTransmission(
         Serial.print("Beacon interval: ");
         Serial.print(interval);
         Serial.println(" ms");
-        Serial.println();
+        SerialSection::divider();
 
         transmitBeacon(outgoingBeacon);
         lastBeaconTransmit = now;

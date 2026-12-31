@@ -1,3 +1,4 @@
+#include "SerialSection.h"
 #include "Wifi_Manager.h"
 
 #include <WiFi.h>
@@ -12,7 +13,6 @@ void WiFi_Initialization()
 
     // The beacon uses the station-interface MAC, not the SoftAP MAC.
     NODE_ID = WiFi.macAddress();
-    Serial.println("Node ID: " + NODE_ID);
 
     // Start broadcasting the WLAN
     bool wifiStatus = WiFi.softAP(
@@ -24,25 +24,24 @@ void WiFi_Initialization()
     );
 
     if (wifiStatus){
-        Serial.println();
-        Serial.println("================================");
-        Serial.println(" AutoLink RadioSense Wi-Fi");
-        Serial.println("================================");
+        SerialSection::begin();
+        Serial.println("AutoLink RadioSense Wi-Fi");
+        SerialSection::divider();
 
-        Serial.print("Node ID: ");
+        Serial.print("  Node ID: ");
         Serial.println(NODE_ID);
 
-        Serial.print("Wi-Fi SSID: ");
+        Serial.print("  Wi-Fi SSID: ");
         Serial.println(WIFI_SSID);
 
-        Serial.print("IP Address: ");
+        Serial.print("  IP Address: ");
         Serial.println(WiFi.softAPIP());
 
-        Serial.print("Maximum clients: ");
+        Serial.print("  Maximum clients: ");
         Serial.println(WIFI_MAX_CLIENTS);
 
-        Serial.println("Wi-Fi Access Point: ACTIVE");
-        Serial.println("================================");
+        Serial.println("  Wi-Fi Access Point: ACTIVE");
+        SerialSection::divider();
     }
 
     else

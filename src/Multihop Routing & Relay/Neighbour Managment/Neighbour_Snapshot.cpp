@@ -198,7 +198,7 @@ bool NeighbourSnapshot_Initialization()
     }
 
     Serial.printf(
-        "Read-only neighbour snapshot service started on port %u.\n",
+        "Read-only neighbour snapshot service started on port %u.\r\n",
         NEIGHBOUR_SNAPSHOT_PORT);
     return true;
 }

@@ -1,3 +1,4 @@
+#include "SerialSection.h"
 // Route-aware hazard filtering (individual component, see "Route Aware Hazards Filtering" folder)
 #include "Route Aware Hazards Filtering/RouteAware.h"
 #include <Arduino.h>
@@ -53,14 +54,17 @@ void setup()
 
     // Initialize Wi-Fi connectivity
     WiFi_Initialization();
+
+    SerialSection::begin();
     DeviceControl_Initialization();
     NeighbourSnapshot_Initialization();
     DeviceApi_Initialization();
+    SerialSection::divider();
 
     // Route-aware hazard filtering: load the stored route and print its information.
-    RouteAware_Init();
+    // RouteAware_Init();
 
-    // Temporary first-step demonstration: store and retrieve one RAM record.
+    /* Temporary first-step demonstration: store and retrieve one RAM record.
     const HazardRecord sampleHazard = {
         1,
         HazardType::RoadObstacle,
@@ -71,6 +75,7 @@ void setup()
         1,
         50,
         HazardStatus::Unverified};
+
 
     Serial.println("\nHazard Memory repository test");
     if (hazardRepository.add(sampleHazard))
@@ -92,6 +97,7 @@ void setup()
     {
         Serial.println("Failed to add sample hazard.");
     }
+    */
 
     const BaseType_t taskCreated = xTaskCreatePinnedToCore(
         DeviceApiServiceTask,
@@ -101,33 +107,21 @@ void setup()
         DEVICE_API_TASK_PRIORITY,
         nullptr,
         DEVICE_API_TASK_CORE);
-    if (taskCreated != pdPASS)
-    {
-        Serial.println(
-            "ERROR: Mobile device API task could not start; "
-            "LoRa beacon processing remains on the main loop.");
+
+    if (taskCreated != pdPASS){
+        Serial.println("ERROR: Mobile device API task could not start; LoRa beacon processing remains on the main loop.");
     }
 }
 
 
-void loop() {
-    // Keep device-control requests responsive without servicing them here.
-    DeviceControl_HandleClient();
+static void serviceBeaconRadio()
+{
+    // Drain a completed packet before a due transmission can reuse the FIFO.
+    BeaconPacket incomingBeacon = {};
+    BeaconReceptionInfo receptionInfo = {};
+    const bool received = receiveBeacon(incomingBeacon, receptionInfo);
+
     GPS_UpdateFreshness();
-    // Route-aware hazard filtering:
-    // 1) RouteAware_Loop() drives the simulated vehicle (only when the simulation is switched on).
-    // 2) The current GPS position (received from the phone) is given to the module, which
-    //    matches it to the route and updates the approaching / receding result.
-    RouteAware_Loop();
-    double routeLat = 0.0, routeLon = 0.0;
-    if (GPS_GetLocation(routeLat, routeLon))
-    {
-        RouteAware_Update(routeLat, routeLon);
-    }
-
-    // Expire entries even when no new beacons arrive.
-    removeExpiredNeighbours();
-
     GPSMeasurementSnapshot localSnapshot = {};
     GPS_GetSnapshot(localSnapshot);
     uint16_t currentSpeed = GPS_SPEED_UNAVAILABLE;
@@ -147,63 +141,82 @@ void loop() {
         }
     }
 
-    if (LoRa_IsOperational())
-    {
-        // Manage adaptive beacon transmission only while the radio is ready.
-        handleBeaconTransmission(
-            currentSpeed,
-            speedAvailable);
+    handleBeaconTransmission(currentSpeed,speedAvailable);
 
-        BeaconPacket incomingBeacon = {};
-        BeaconReceptionInfo receptionInfo = {};
-        if (receiveBeacon(incomingBeacon, receptionInfo))
+    // Expire old sequence history before validating a returning peer.
+    removeExpiredNeighbours();
+
+    if (received){
+        uint16_t sequenceDifference = 0;
+        BeaconGPSUpdate gpsUpdate = BeaconGPSUpdate::Invalidate;
+        BeaconGPSFreshnessInfo freshnessInfo = {
+            static_cast<uint8_t>(GPS_UNAVAILABLE),
+            static_cast<uint8_t>(GPS_UNAVAILABLE),
+            static_cast<uint8_t>(GPS_UNAVAILABLE),
+            false};
+
+        if (validateReceivedBeacon(incomingBeacon,sequenceDifference,gpsUpdate,freshnessInfo))
         {
-            uint16_t sequenceDifference = 0;
-            BeaconGPSUpdate gpsUpdate = BeaconGPSUpdate::Invalidate;
-            BeaconGPSFreshnessInfo freshnessInfo = {
-                static_cast<uint8_t>(GPS_UNAVAILABLE),
-                static_cast<uint8_t>(GPS_UNAVAILABLE),
-                static_cast<uint8_t>(GPS_UNAVAILABLE),
-                false};
-            if (validateReceivedBeacon(
-                    incomingBeacon,
+            extractBeaconInformation(incomingBeacon);
+
+            double localLatitude = 0.0;
+            double localLongitude = 0.0;
+            const bool hasLocalLocation =
+                GPS_GetLocation(localLatitude, localLongitude);
+
+            const int32_t localLatitudeScaled = hasLocalLocation
+                ? static_cast<int32_t>(localLatitude * 10000000.0)
+                : GPS_LATITUDE_UNAVAILABLE;
+            const int32_t localLongitudeScaled = hasLocalLocation
+                ? static_cast<int32_t>(localLongitude * 10000000.0)
+                : GPS_LONGITUDE_UNAVAILABLE;
+
+            if (addOrUpdateNeighbour(
+                    incomingBeacon.nodeID,
+                    incomingBeacon.sequenceNumber,
                     sequenceDifference,
                     gpsUpdate,
-                    freshnessInfo))
+                    freshnessInfo,
+                    incomingBeacon.timestamp,
+                    incomingBeacon.latitude,
+                    incomingBeacon.longitude,
+                    incomingBeacon.heading,
+                    incomingBeacon.speed,
+                    receptionInfo.rssi,
+                    receptionInfo.snr,
+                    localLatitudeScaled,
+                    localLongitudeScaled))
             {
-                extractBeaconInformation(incomingBeacon);
-
-                double localLatitude = 0.0;
-                double localLongitude = 0.0;
-                const bool hasLocalLocation =
-                    GPS_GetLocation(localLatitude, localLongitude);
-
-                const int32_t localLatitudeScaled = hasLocalLocation
-                    ? static_cast<int32_t>(localLatitude * 10000000.0)
-                    : GPS_LATITUDE_UNAVAILABLE;
-                const int32_t localLongitudeScaled = hasLocalLocation
-                    ? static_cast<int32_t>(localLongitude * 10000000.0)
-                    : GPS_LONGITUDE_UNAVAILABLE;
-
-                if (addOrUpdateNeighbour(
-                        incomingBeacon.nodeID,
-                        incomingBeacon.sequenceNumber,
-                        sequenceDifference,
-                        gpsUpdate,
-                        freshnessInfo,
-                        incomingBeacon.timestamp,
-                        incomingBeacon.latitude,
-                        incomingBeacon.longitude,
-                        incomingBeacon.heading,
-                        incomingBeacon.speed,
-                        receptionInfo.rssi,
-                        receptionInfo.snr,
-                        localLatitudeScaled,
-                        localLongitudeScaled))
-                {
-                    printNeighbourTable();
-                }
+                printNeighbourTable();
             }
         }
     }
+}
+
+void loop()
+{
+    if (LoRa_IsOperational())
+    {
+        serviceBeaconRadio();
+    }
+    else
+    {
+        GPS_UpdateFreshness();
+        removeExpiredNeighbours();
+    }
+
+    DeviceControl_HandleClient();
+    // Route-aware hazard filtering:
+    // 1) RouteAware_Loop() drives the simulated vehicle (only when the simulation is switched on).
+    // 2) The current GPS position (received from the phone) is given to the module, which
+    //    matches it to the route and updates the approaching / receding result.
+
+    /*
+    RouteAware_Loop();
+    double routeLat = 0.0, routeLon = 0.0;
+    if (GPS_GetLocation(routeLat, routeLon))
+    {
+        RouteAware_Update(routeLat, routeLon);
+    }
+    */
 }

@@ -2,11 +2,7 @@
 
 #include <stdint.h>
 
-//#define NODE_NO "001"
-#define NODE_NO "002"
-//define NODE_NO "003"
-//define NODE_NO "004"
-
+#define NODE_NO "003"
 #define SERIAL_BAUD_RATE 115200
 #define START_DELAY 5000
 // GPS limits and freshness parameters are provisional; validate with field data.

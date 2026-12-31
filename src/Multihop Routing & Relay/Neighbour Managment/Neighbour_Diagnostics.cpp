@@ -1,3 +1,4 @@
+#include "SerialSection.h"
 /**
  * @file Neighbour_Diagnostics.cpp
  * @brief Serial Monitor diagnostics for neighbour entries.
@@ -40,7 +41,9 @@ namespace NeighbourManagementInternal
         const bool occupied[],
         uint8_t neighbourCount)
     {
-        Serial.println("\n===== NEIGHBOUR TABLE =====");
+        Serial.println();
+        Serial.println();
+        Serial.println("=========== NEIGHBOUR TABLE ============");
         Serial.print("Active neighbours: ");
         Serial.println(neighbourCount);
 
@@ -51,12 +54,14 @@ namespace NeighbourManagementInternal
                 continue;
             }
 
+            Serial.println();
+            SerialSection::divider();
             const NeighbourEntry &entry = neighbourTable[i];
             const BeaconGPSFreshnessInfo &freshness =
                 neighbourGPSFreshness[i];
 
             Serial.printf(
-                "Node ID: %02X:%02X:%02X:%02X:%02X:%02X\n",
+                "Node ID: %02X:%02X:%02X:%02X:%02X:%02X\r\n",
                 entry.nodeID[0],
                 entry.nodeID[1],
                 entry.nodeID[2],
@@ -64,40 +69,40 @@ namespace NeighbourManagementInternal
                 entry.nodeID[4],
                 entry.nodeID[5]);
             Serial.printf(
-                "Last seen: %lu ms ago\n",
+                "Last seen: %lu ms ago\r\n",
                 static_cast<unsigned long>(millis() - entry.lastSeen));
-            Serial.printf("RSSI: %d dBm\n", entry.RSSI);
-            Serial.printf("SNR: %.2f dB\n", entry.SNR);
+            Serial.printf("RSSI: %d dBm\r\n", entry.RSSI);
+            Serial.printf("SNR: %.2f dB\r\n", entry.SNR);
 
             if (NeighbourManagementInternal::HasPosition(
                     entry.latitude,
                     entry.longitude))
             {
                 Serial.printf(
-                    "Latitude: %.7f (%s)\n",
+                    "Latitude: %.7f (%s)\r\n",
                     entry.latitude / 10000000.0,
                     UnavailableGpsState(freshness.positionState));
                 Serial.printf(
-                    "Longitude: %.7f\n",
+                    "Longitude: %.7f\r\n",
                     entry.longitude / 10000000.0);
             }
             else
             {
                 Serial.printf(
-                    "Position: unavailable (%s)\n",
+                    "Position: unavailable (%s)\r\n",
                     UnavailableGpsState(freshness.positionState));
             }
 
             if (entry.heading == GPS_HEADING_UNAVAILABLE)
             {
                 Serial.printf(
-                    "Heading: unavailable (%s)\n",
+                    "Heading: unavailable (%s)\r\n",
                     UnavailableGpsState(freshness.headingState));
             }
             else
             {
                 Serial.printf(
-                    "Heading: %u degrees (%s)\n",
+                    "Heading: %u degrees (%s)\r\n",
                     static_cast<unsigned int>(entry.heading),
                     UnavailableGpsState(freshness.headingState));
             }
@@ -105,13 +110,13 @@ namespace NeighbourManagementInternal
             if (entry.speed == GPS_SPEED_UNAVAILABLE)
             {
                 Serial.printf(
-                    "Speed: unavailable (%s)\n",
+                    "Speed: unavailable (%s)\r\n",
                     UnavailableGpsState(freshness.speedState));
             }
             else
             {
                 Serial.printf(
-                    "Speed: %.2f m/s (%s)\n",
+                    "Speed: %.2f m/s (%s)\r\n",
                     entry.speed / 100.0f,
                     UnavailableGpsState(freshness.speedState));
             }
@@ -123,7 +128,7 @@ namespace NeighbourManagementInternal
             else
             {
                 Serial.printf(
-                    "Beacon timestamp: %lu Unix seconds\n",
+                    "Beacon timestamp: %lu Unix seconds\r\n",
                     static_cast<unsigned long>(entry.timestamp));
             }
 
@@ -134,19 +139,19 @@ namespace NeighbourManagementInternal
             else
             {
                 Serial.printf(
-                    "Displacement: %.2f metres\n",
+                    "Displacement: %.2f metres\r\n",
                     entry.displacement);
             }
 
             if (entry.pdrAvailable)
             {
-                Serial.printf("PDR: %.2f%%\n", entry.pdr);
+                Serial.printf("PDR: %.2f%%\r\n", entry.pdr);
             }
             else
             {
                 Serial.println("PDR: Not available");
             }
-            Serial.println("---------------------------");
+            SerialSection::divider();
         }
     }
 }
