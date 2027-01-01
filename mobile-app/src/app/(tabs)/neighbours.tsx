@@ -1,35 +1,39 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { Card, Header, Screen, StatusBadge } from '../../components';
-import { neighbourSampleLoadedAt, type NeighbourEntry } from '../../data';
-import { formatNeighbourMac, getNeighbourName, getUniqueNeighbours, saveNeighbourName } from '../../neighbourState';
+import { useCallback, useSyncExternalStore, useState } from 'react';
+import { AppState, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import { Card, Header, RefreshButton, Screen, StatusBadge } from '../../components';
+import type { NeighbourEntry } from '../../data';
+import { getNeighbourSyncState, refreshNeighbourSnapshot, refreshNeighbourSnapshotNow } from '../../neighbourRepository';
+import { formatLastBeacon } from '../../neighbourFormatting';
+import {
+  formatNeighbourMac,
+  getDefaultNeighbourName,
+  getNeighbourName,
+  getNeighbourStateRevision,
+  getUniqueNeighbours,
+  loadNeighbourNames,
+  saveNeighbourName,
+  subscribeToNeighbourState,
+} from '../../neighbourState';
 import { useTheme } from '../../theme';
+import type { WifiInfoNativeModule } from '../../wifi/wifiInfo';
 
-const NEIGHBOUR_TIMEOUT_MS = 120_000;
+const wifiNative = requireOptionalNativeModule<WifiInfoNativeModule>('AutoLinkWifiInfo');
+const ESP32_GATEWAY_IP = '192.168.4.1';
+const POLL_INTERVAL_MS = 2_000;
 
-function formatRelativeTime(lastSeen: number, now: number) {
-  if (!Number.isFinite(lastSeen)) return 'Unavailable';
-  const seconds = Math.max(0, Math.floor((now - lastSeen) / 1000));
-  if (seconds < 5) return 'Just now';
-  if (seconds < 60) return `${seconds} seconds ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-}
-
-function formatDistance(distance: number) {
-  if (!Number.isFinite(distance) || distance < 0) return 'Unavailable';
+function formatDistance(distance: number | null) {
+  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) return 'Unavailable';
   return distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${Math.round(distance)} m`;
 }
 
-function SignalBars({ rssi }: { rssi: number }) {
+function SignalBars({ rssi }: { rssi: number | null }) {
   const { colors } = useTheme();
-  const level = !Number.isFinite(rssi) ? 0 : rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -82 ? 2 : 1;
+  const level = rssi === null || !Number.isFinite(rssi) ? 0 : rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -82 ? 2 : 1;
   return (
-    <View accessibilityLabel={`Signal strength ${Number.isFinite(rssi) ? `${rssi} dBm` : 'unavailable'}`} style={{ height: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+    <View accessibilityLabel={`Signal strength ${rssi !== null && Number.isFinite(rssi) ? `${rssi} dBm` : 'unavailable'}`} style={{ height: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
       {[5, 8, 12, 16].map((height, index) => (
         <View key={height} style={{ width: 4, height, borderRadius: 2, backgroundColor: index < level ? colors.primary : colors.border }} />
       ))}
@@ -39,47 +43,118 @@ function SignalBars({ rssi }: { rssi: number }) {
 
 export default function NeighboursScreen() {
   const { colors } = useTheme();
-  const [now, setNow] = useState(neighbourSampleLoadedAt);
-  const [, forceNameUpdate] = useState(0);
+  useSyncExternalStore(subscribeToNeighbourState, getNeighbourStateRevision, getNeighbourStateRevision);
   const [editingNeighbour, setEditingNeighbour] = useState<NeighbourEntry | null>(null);
   const [editedName, setEditedName] = useState('');
   const [nameError, setNameError] = useState('');
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android' || !wifiNative) return undefined;
+    let active = true;
+    const refresh = () => {
+      if (active) {
+        void refreshNeighbourSnapshot();
+      }
+    };
+
+    void loadNeighbourNames().catch((error: unknown) => {
+      console.error('Could not load saved neighbour names:', error);
+    });
+
+    const wifiSubscription = wifiNative.addListener('onWifiInfoChanged', (snapshot) => {
+      if (active && snapshot.wifiEnabled && snapshot.gatewayIp === ESP32_GATEWAY_IP) {
+        refresh();
+      }
+    });
+
+    void wifiNative.startMonitoring()
+      .then((snapshot) => {
+        if (active && snapshot.wifiEnabled && snapshot.gatewayIp === ESP32_GATEWAY_IP) {
+          refresh();
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Could not monitor Wi-Fi for neighbour synchronization:', error);
+      });
+
+    refresh();
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') refresh();
+    }, POLL_INTERVAL_MS);
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      appStateSubscription.remove();
+      wifiSubscription.remove();
+      void wifiNative.stopMonitoring();
+    };
+  }, []));
 
   const uniqueNeighbours = getUniqueNeighbours();
-  const activeCount = uniqueNeighbours.filter((neighbour) =>
-    Number.isFinite(neighbour.lastSeen) && now - neighbour.lastSeen <= NEIGHBOUR_TIMEOUT_MS,
-  ).length;
+  const activeCount = uniqueNeighbours.length;
 
-  function openNameEditor(neighbour: NeighbourEntry, index: number) {
+  async function refreshManually() {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    setRefreshError(null);
+    try {
+      await refreshNeighbourSnapshotNow();
+      setRefreshError(getNeighbourSyncState().lastError);
+    } catch (error: unknown) {
+      setRefreshError(error instanceof Error ? error.message : 'Unexpected neighbour refresh failure.');
+    } finally {
+      setManualRefreshing(false);
+    }
+  }
+
+  function openNameEditor(neighbour: NeighbourEntry) {
     setEditingNeighbour(neighbour);
-    setEditedName(getNeighbourName(neighbour, index));
+    setEditedName(getNeighbourName(neighbour));
     setNameError('');
   }
 
-  function saveName() {
+  async function saveName() {
     if (!editingNeighbour) return;
     const mac = formatNeighbourMac(editingNeighbour.nodeID);
-    const defaultName = editingNeighbour.defaultName;
-    if (editedName === defaultName) {
-      saveNeighbourName(mac, null);
-    } else if (!/^[A-Za-z0-9]{2,8}$/.test(editedName)) {
+    if (!/^[A-Za-z0-9]{2,8}$/.test(editedName)) {
       setNameError('Use 2 to 8 letters or numbers. Spaces and symbols are not allowed.');
       return;
-    } else {
-      saveNeighbourName(mac, editedName);
     }
-    setEditingNeighbour(null);
-    forceNameUpdate((version) => version + 1);
+    try {
+      await saveNeighbourName(
+        mac,
+        editedName === getDefaultNeighbourName(editingNeighbour) ? null : editedName,
+      );
+      setEditingNeighbour(null);
+    } catch (error: unknown) {
+      setNameError(`Could not save neighbour name: ${error instanceof Error ? error.message : 'Storage error'}`);
+    }
   }
 
   return (
     <Screen>
-      <Header title="Neighbours" subtitle={`${activeCount} active · ${uniqueNeighbours.length} discovered`} />
+      <Header
+        title="Neighbours"
+        subtitle={`${activeCount} active · ${uniqueNeighbours.length} discovered`}
+        right={
+          <RefreshButton
+            accessibilityLabel="Refresh neighbours"
+            loading={manualRefreshing}
+            onPress={() => void refreshManually()}
+          />
+        }
+      />
+      {refreshError ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 12, paddingHorizontal: 20, paddingBottom: 8 }}>
+          Could not refresh neighbours: {refreshError}
+        </Text>
+      ) : null}
       <View style={{ paddingHorizontal: 20, gap: 10 }}>
         {uniqueNeighbours.length === 0 ? (
           <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
@@ -89,12 +164,11 @@ export default function NeighboursScreen() {
               Nearby vehicle nodes will appear here when they are discovered.
             </Text>
           </Card>
-        ) : uniqueNeighbours.map((node, index) => {
+        ) : uniqueNeighbours.map((node) => {
           const mac = formatNeighbourMac(node.nodeID);
-          const lastSeenAge = now - node.lastSeen;
           const hasLastSeen = Number.isFinite(node.lastSeen);
-          const isActive = hasLastSeen && lastSeenAge <= NEIGHBOUR_TIMEOUT_MS;
-          const name = getNeighbourName(node, index);
+          const isActive = true;
+          const name = getNeighbourName(node);
           return (
             <Card key={mac} style={{ padding: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -105,7 +179,7 @@ export default function NeighboursScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Edit neighbour name ${name}`}
-                    onPress={() => openNameEditor(node, index)}
+                    onPress={() => openNameEditor(node)}
                     style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5 }}
                   >
                     <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{name}</Text>
@@ -134,14 +208,14 @@ export default function NeighboursScreen() {
                 <View style={{ width: '50%', minHeight: 48 }}>
                   <Text style={{ color: colors.textMuted, fontSize: 10 }}>SNR</Text>
                   <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 4 }}>
-                    {Number.isFinite(node.SNR) ? `${node.SNR.toFixed(1)} dB` : 'Unavailable'}
+                    {typeof node.SNR === 'number' && Number.isFinite(node.SNR) ? `${node.SNR.toFixed(1)} dB` : 'Unavailable'}
                   </Text>
                 </View>
                 <View style={{ width: '50%', minHeight: 48, paddingRight: 8 }}>
                   <Text style={{ color: colors.textMuted, fontSize: 10 }}>RSSI</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
                     <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
-                      {Number.isFinite(node.RSSI) ? `${node.RSSI} dBm` : 'Unavailable'}
+                      {typeof node.RSSI === 'number' && Number.isFinite(node.RSSI) ? `${node.RSSI} dBm` : 'Unavailable'}
                     </Text>
                     <SignalBars rssi={node.RSSI} />
                   </View>
@@ -149,7 +223,7 @@ export default function NeighboursScreen() {
                 <View style={{ width: '50%', minHeight: 48 }}>
                   <Text style={{ color: colors.textMuted, fontSize: 10 }}>LAST BEACON</Text>
                   <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 4 }}>
-                    {formatRelativeTime(node.lastSeen, now)}
+                    {formatLastBeacon(node)}
                   </Text>
                 </View>
               </View>
@@ -195,7 +269,7 @@ export default function NeighboursScreen() {
               <Pressable onPress={() => setEditingNeighbour(null)} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.text, fontWeight: '800' }}>Cancel</Text>
               </Pressable>
-              <Pressable onPress={saveName} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => void saveName()} style={{ flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save name</Text>
               </Pressable>
             </View>

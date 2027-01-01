@@ -39,6 +39,9 @@ struct NeighbourEntry
     /// Local millis() value from the latest accepted beacon.
     uint32_t lastSeen;
 
+    /// Phone-synchronized receiver time in Unix milliseconds, or zero if unavailable.
+    uint64_t lastReceivedTimestampMilliseconds;
+
     /// Latest received signal strength in dBm.
     int16_t RSSI;
 
@@ -109,6 +112,7 @@ bool addOrUpdateNeighbour(
     BeaconGPSUpdate gpsUpdate,
     const BeaconGPSFreshnessInfo &freshnessInfo,
     uint32_t timestamp,
+    uint64_t lastReceivedTimestampMilliseconds,
     int32_t latitude,
     int32_t longitude,
     uint16_t heading,

@@ -49,6 +49,10 @@ class AutoLinkWifiInfoModule : Module() {
       fetchDeviceInfo()
     }
 
+    AsyncFunction("fetchNeighbourSnapshot") {
+      fetchNeighbourSnapshot()
+    }
+
     AsyncFunction("restartDevice") {
       restartDevice()
     }
@@ -298,10 +302,16 @@ class AutoLinkWifiInfoModule : Module() {
     }
   }
 
-  private fun fetchDeviceInfo(): String {
+  private fun fetchDeviceInfo(): String =
+    fetchAutoLinkEndpoint(80, "/api/device-info")
+
+  private fun fetchNeighbourSnapshot(): String =
+    fetchAutoLinkEndpoint(8082, "/api/neighbours")
+
+  private fun fetchAutoLinkEndpoint(port: Int, path: String): String {
     val network = connectedAutoLinkNetwork()
     val connection = network.openConnection(
-      URL("http://192.168.4.1/api/device-info")
+      URL("http://192.168.4.1:$port$path")
     ) as HttpURLConnection
     connection.requestMethod = "GET"
     connection.connectTimeout = 2_500
@@ -313,7 +323,7 @@ class AutoLinkWifiInfoModule : Module() {
     try {
       val responseCode = connection.responseCode
       if (responseCode != HttpURLConnection.HTTP_OK) {
-        throw IllegalStateException("The ESP32 returned HTTP $responseCode")
+        throw IllegalStateException("The ESP32 returned HTTP $responseCode for $path")
       }
       return connection.inputStream.bufferedReader().use { it.readText() }
     } finally {

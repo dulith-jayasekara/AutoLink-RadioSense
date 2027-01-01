@@ -62,6 +62,7 @@ namespace
             "{\"nodeId\":\"%s\",\"lastSeen\":%lu,\"rssi\":%d,"
             "\"snr\":%s,\"latitude\":%ld,\"longitude\":%ld,"
             "\"heading\":%u,\"speed\":%u,\"timestamp\":%lu,"
+            "\"lastReceivedTimestampMs\":%llu,"
             "\"lastGpsMeasurementTimestamp\":%lu,\"displacement\":%s,"
             "\"lastSequence\":%u,\"packetsReceived\":%lu,"
             "\"packetsLost\":%lu,\"pdr\":%s,\"pdrAvailable\":%s}",
@@ -74,6 +75,8 @@ namespace
             static_cast<unsigned int>(entry.heading),
             static_cast<unsigned int>(entry.speed),
             static_cast<unsigned long>(entry.timestamp),
+            static_cast<unsigned long long>(
+                entry.lastReceivedTimestampMilliseconds),
             static_cast<unsigned long>(entry.lastGpsMeasurementTimestamp),
             displacement,
             static_cast<unsigned int>(entry.lastSequence),

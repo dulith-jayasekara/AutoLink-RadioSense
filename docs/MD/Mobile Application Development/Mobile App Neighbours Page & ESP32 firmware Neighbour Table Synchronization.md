@@ -146,6 +146,12 @@ response must be derived by inspecting the existing firmware
 implementation. Do not invent fields or change the meaning of existing
 values merely to fit the mobile UI.
 
+The snapshot includes `lastReceivedTimestampMs`, the receiving ESP32's
+phone-synchronized Unix time in milliseconds when it accepts the latest
+beacon. The app shows it as local date and time. A zero value means the
+receiver clock is not synchronized, so the app displays `Unavailable`
+rather than an uptime value.
+
 ### 4.2 Application-owned neighbour names
 
 The firmware neighbour table does **not** contain a neighbour-name

@@ -241,6 +241,7 @@ bool addOrUpdateNeighbour(
     BeaconGPSUpdate gpsUpdate,
     const BeaconGPSFreshnessInfo &freshnessInfo,
     uint32_t timestamp,
+    uint64_t lastReceivedTimestampMilliseconds,
     int32_t latitude,
     int32_t longitude,
     uint16_t heading,
@@ -318,6 +319,8 @@ bool addOrUpdateNeighbour(
 
     memcpy(entry.nodeID, nodeID, 6);
     entry.lastSeen = millis();
+    entry.lastReceivedTimestampMilliseconds =
+        lastReceivedTimestampMilliseconds;
     entry.RSSI = rssi;
     entry.SNR = snr;
 

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './theme';
 
@@ -71,6 +71,38 @@ export function IconButton({ name, onPress, size = 20, badge }: {
     >
       <Ionicons name={name} size={size} color={colors.text} />
       {badge ? <View style={{ position: 'absolute', right: 8, top: 8, width: 7, height: 7, borderRadius: 4, backgroundColor: '#E98A15' }} /> : null}
+    </Pressable>
+  );
+}
+
+export function RefreshButton({ onPress, loading = false, accessibilityLabel }: {
+  onPress: () => void;
+  loading?: boolean;
+  accessibilityLabel: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ busy: loading, disabled: loading }}
+      disabled={loading}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: loading ? 0.65 : 1,
+      })}
+    >
+      {loading
+        ? <ActivityIndicator size="small" color={colors.text} />
+        : <Ionicons name="refresh-outline" size={20} color={colors.text} />}
     </Pressable>
   );
 }

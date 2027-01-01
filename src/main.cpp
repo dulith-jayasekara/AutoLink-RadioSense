@@ -1,5 +1,4 @@
 #include "SerialSection.h"
-// Route-aware hazard filtering (individual component, see "Route Aware Hazards Filtering" folder)
 #include "Route Aware Hazards Filtering/RouteAware.h"
 #include <Arduino.h>
 #include <math.h>
@@ -36,7 +35,6 @@ namespace
     }
 }
 
-// put your setup code here, to run once:
 void setup()
 {
     // Start Serial Monitor
@@ -147,6 +145,10 @@ static void serviceBeaconRadio()
     removeExpiredNeighbours();
 
     if (received){
+        uint64_t lastReceivedTimestampMilliseconds = 0;
+        Time_GetCurrentTimestampMilliseconds(
+            lastReceivedTimestampMilliseconds);
+
         uint16_t sequenceDifference = 0;
         BeaconGPSUpdate gpsUpdate = BeaconGPSUpdate::Invalidate;
         BeaconGPSFreshnessInfo freshnessInfo = {
@@ -178,6 +180,7 @@ static void serviceBeaconRadio()
                     gpsUpdate,
                     freshnessInfo,
                     incomingBeacon.timestamp,
+                    lastReceivedTimestampMilliseconds,
                     incomingBeacon.latitude,
                     incomingBeacon.longitude,
                     incomingBeacon.heading,

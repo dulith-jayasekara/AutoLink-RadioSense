@@ -23,6 +23,7 @@ export type WifiInfoNativeModule = {
   startMonitoring(): Promise<WifiSnapshot>;
   getSnapshot(): Promise<WifiSnapshot>;
   fetchDeviceInfo(): Promise<string>;
+  fetchNeighbourSnapshot(): Promise<string>;
   restartDevice(): Promise<void>;
   startGpsSharing(): Promise<void>;
   stopGpsSharing(): Promise<void>;

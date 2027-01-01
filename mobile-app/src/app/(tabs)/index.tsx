@@ -1,9 +1,11 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState, Image, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { IconButton, Screen } from '../../components';
 import { getSelfNodeName, loadSelfNodeName, saveSelfNodeName } from '../../selfNodeState';
+import { getNeighbourRepositoryRevision, refreshNeighbourSnapshot, subscribeToNeighbourRepository } from '../../neighbourRepository';
+import { getUniqueNeighbours } from '../../neighbourState';
 import {
   formatLoRaFrequency,
   getLoRaStatusLabel,
@@ -34,6 +36,28 @@ export default function HomeScreen() {
   const [nameError, setNameError] = useState('');
   const [nameStorageError, setNameStorageError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
+  useSyncExternalStore(
+    subscribeToNeighbourRepository,
+    getNeighbourRepositoryRevision,
+    getNeighbourRepositoryRevision,
+  );
+
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android') return undefined;
+    void refreshNeighbourSnapshot();
+
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void refreshNeighbourSnapshot();
+    }, 2_000);
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshNeighbourSnapshot();
+    });
+
+    return () => {
+      clearInterval(interval);
+      appStateSubscription.remove();
+    };
+  }, []));
 
   useEffect(() => {
     let active = true;
@@ -80,6 +104,8 @@ export default function HomeScreen() {
       setSavingName(false);
     }
   }
+
+  const neighbourCount = getUniqueNeighbours().length;
 
   return (
     <Screen>
@@ -145,7 +171,9 @@ export default function HomeScreen() {
                     loraState.connectionStatus === 'Connected'
                       ? `${formatLoRaFrequency(loraState.configuration)} · ${getLoRaStatusLabel(loraState.status)}`
                       : getLoRaStatusLabel(loraState.status)
-                  ) : item.subtitle}
+                  ) : item.route === '/(tabs)/neighbours'
+                    ? `${neighbourCount} nearby ${neighbourCount === 1 ? 'node' : 'nodes'}`
+                    : item.subtitle}
                 </Text>
               </Pressable>
             ))}

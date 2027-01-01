@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { findNeighbourByMac, getNeighbourIndex, getNeighbourName, formatNeighbourMac } from '../neighbourState';
+import { findNeighbourByMac, getNeighbourName, formatNeighbourMac } from '../neighbourState';
 import { addNeighbourMessage, getNeighbourConversation, type NeighbourMessage } from '../neighbourChatState';
 import { useTheme } from '../theme';
 
@@ -22,7 +22,7 @@ export default function NeighbourChatScreen() {
   const messages: NeighbourMessage[] = mac ? getNeighbourConversation(mac) : [];
   const draft = draftsByMac[conversationKey] ?? '';
 
-  const name = neighbour ? getNeighbourName(neighbour, getNeighbourIndex(mac)) : 'Neighbour';
+  const name = neighbour ? getNeighbourName(neighbour) : 'Neighbour';
 
   function sendMessage() {
     const text = draft.trim();
