@@ -15,6 +15,8 @@
 
 namespace
 {
+    constexpr bool GPS_VERBOSE_DIAGNOSTICS_ENABLED = false;
+
     GPSMeasurementSnapshot latestSnapshot = {};
     bool hasSnapshot = false;
     uint64_t lastAcceptedFixTimestampMilliseconds = 0;
@@ -23,28 +25,23 @@ namespace
     portMUX_TYPE snapshotMux = portMUX_INITIALIZER_UNLOCKED;
 
     // Print only state changes, not every main-loop evaluation.
-    const char *StateName(GPS_FreshnessState state)
-    {
-        switch (state)
-        {
-        case GPS_FRESH:
-            return "FRESH";
-        case GPS_STALE:
-            return "STALE";
-        case GPS_EXPIRED:
-            return "EXPIRED";
-        case GPS_UNAVAILABLE:
-        default:
-            return "UNAVAILABLE";
+    const char *StateName(GPS_FreshnessState state){
+        switch (state){
+            case GPS_FRESH:
+                return "FRESH";
+            case GPS_STALE:
+                return "STALE";
+            case GPS_EXPIRED:
+                return "EXPIRED";
+            case GPS_UNAVAILABLE:
+            default:
+                return "UNAVAILABLE";
         }
     }
 
-    void LogStateTransition(
-        const char *field,
-        GPS_FreshnessState previous,
-        GPS_FreshnessState current)
+    void LogStateTransition(const char *field, GPS_FreshnessState previous,GPS_FreshnessState current)
     {
-        if (previous != current)
+        if (GPS_VERBOSE_DIAGNOSTICS_ENABLED && previous != current)
         {
             Serial.print("GPS ");
             Serial.print(field);
@@ -55,14 +52,11 @@ namespace
         }
     }
 
-    bool IsOperational(GPS_FreshnessState state)
-    {
+    bool IsOperational(GPS_FreshnessState state){
         return state == GPS_FRESH || state == GPS_STALE;
     }
 
-    uint32_t GetSpeedExpirationThresholdMilliseconds(
-        bool speedAvailable,
-        double speedMetersPerSecond)
+    uint32_t GetSpeedExpirationThresholdMilliseconds(bool speedAvailable,double speedMetersPerSecond)
     {
         return speedAvailable && speedMetersPerSecond == GPS_MIN_SPEED_MPS
             ? GPS_ZERO_SPEED_EXPIRE_MS
@@ -230,7 +224,10 @@ GPS_ProcessResult GPS_ProcessLocation(
     }
     else
     {
-        Serial.println("GPS clock unavailable; using monotonic reception age (cached fix age cannot be verified).");
+        if (GPS_VERBOSE_DIAGNOSTICS_ENABLED)
+        {
+            Serial.println("GPS clock unavailable; using monotonic reception age (cached fix age cannot be verified).");
+        }
     }
 
     const double thresholdSpeedMetersPerSecond = speedAvailable
@@ -330,7 +327,7 @@ GPS_ProcessResult GPS_ProcessLocation(
         previousHeadingState,
         acceptedSnapshot.headingState);
 
-    if (speedWasClamped)
+    if (GPS_VERBOSE_DIAGNOSTICS_ENABLED && speedWasClamped)
     {
         Serial.print("GPS speed clamped from ");
         Serial.print(receivedSpeedMetersPerSecond * 3.6, 2);
@@ -338,47 +335,50 @@ GPS_ProcessResult GPS_ProcessLocation(
         Serial.print(speedMetersPerSecond * 3.6, 2);
         Serial.println(" km/h.");
     }
-    Serial.print("GPS fix accepted: lat=");
-    Serial.print(latitudeText);
-    Serial.print(" lon=");
-    Serial.print(longitudeText);
-    Serial.print(" accuracy=");
-    Serial.print(accuracy, 1);
-    Serial.print("m");
-    if (accuracy > 1.0)
+    if (GPS_VERBOSE_DIAGNOSTICS_ENABLED)
     {
-        Serial.print(" (above 1 m target)");
+        Serial.print("GPS fix accepted: lat=");
+        Serial.print(latitudeText);
+        Serial.print(" lon=");
+        Serial.print(longitudeText);
+        Serial.print(" accuracy=");
+        Serial.print(accuracy, 1);
+        Serial.print("m");
+        if (accuracy > 1.0)
+        {
+            Serial.print(" (above 1 m target)");
+        }
+        Serial.print(" speed=");
+        if (speedAvailable)
+        {
+            Serial.print(speedMetersPerSecond * 3.6, 2);
+            Serial.print("km/h");
+        }
+        else
+        {
+            Serial.print("unavailable (100 km/h assumed for position thresholds)");
+        }
+        Serial.print(" heading=");
+        if (headingAvailable)
+        {
+            Serial.print(headingDegrees, 1);
+            Serial.print("deg");
+        }
+        else
+        {
+            Serial.print("unavailable");
+        }
+        Serial.print(" age=");
+        Serial.printf(
+            "%llu",
+            static_cast<unsigned long long>(
+                measurementAgeAtReceptionMilliseconds));
+        Serial.print("ms position thresholds=");
+        Serial.print(positionFreshnessThresholdMilliseconds);
+        Serial.print("/");
+        Serial.print(positionExpirationThresholdMilliseconds);
+        Serial.println("ms");
     }
-    Serial.print(" speed=");
-    if (speedAvailable)
-    {
-        Serial.print(speedMetersPerSecond * 3.6, 2);
-        Serial.print("km/h");
-    }
-    else
-    {
-        Serial.print("unavailable (100 km/h assumed for position thresholds)");
-    }
-    Serial.print(" heading=");
-    if (headingAvailable)
-    {
-        Serial.print(headingDegrees, 1);
-        Serial.print("deg");
-    }
-    else
-    {
-        Serial.print("unavailable");
-    }
-    Serial.print(" age=");
-    Serial.printf(
-        "%llu",
-        static_cast<unsigned long long>(
-            measurementAgeAtReceptionMilliseconds));
-    Serial.print("ms position thresholds=");
-    Serial.print(positionFreshnessThresholdMilliseconds);
-    Serial.print("/");
-    Serial.print(positionExpirationThresholdMilliseconds);
-    Serial.println("ms");
 
     return GPS_PROCESS_ACCEPTED;
 }

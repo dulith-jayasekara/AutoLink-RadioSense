@@ -58,6 +58,7 @@ bool LoRa_Initialization()
         LoRa.disableCrc();
     }
 
+    LoRa.parsePacket(); // Start single-packet polling.
     radioStatus = LoRaStatus::Operational;
 
     //Display LoRa configuration

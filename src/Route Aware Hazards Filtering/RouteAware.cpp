@@ -19,6 +19,8 @@
 // 0 = use the real GPS positions given to RouteAware_Update()
 #define ROUTEAWARE_SIMULATION 1
 
+static const bool ROUTEAWARE_PROGRESS_LOGGING_ENABLED = false;
+
 // A new position is processed once every 5 seconds.
 static const unsigned long RA_UPDATE_MS = 5000;
 
@@ -138,9 +140,12 @@ static void ra_updateTrend() {
         // else: the change is within epsilon, so ra_trend is left unchanged
     }
 
-    Serial.printf("[RouteAware] HAZ  S_h=%.1f  D=%.1f m (previous %.1f)  -> %s\n", ra_hazS, D, ra_prevD,
-                  ra_trend == RA_TREND_APPROACHING ? "APPROACHING (forward alert)" :
-                  ra_trend == RA_TREND_RECEDING ? "RECEDING (suppress alert)" : "MEASURING");
+    if (ROUTEAWARE_PROGRESS_LOGGING_ENABLED)
+    {
+        Serial.printf("[RouteAware] HAZ  S_h=%.1f  D=%.1f m (previous %.1f)  -> %s\n", ra_hazS, D, ra_prevD,
+                      ra_trend == RA_TREND_APPROACHING ? "APPROACHING (forward alert)" :
+                      ra_trend == RA_TREND_RECEDING ? "RECEDING (suppress alert)" : "MEASURING");
+    }
 
     ra_prevD = D;                                // remember D for the next update
 }
@@ -155,9 +160,12 @@ static void ra_report(double lat, double lon) {
     ra_havePos = true;
 
     float total = ROUTE_S[ROUTE_N - 1];
-    Serial.printf("[RouteAware] POS  lat=%.6f lon=%.6f  S=%.1f m (%.0f%% of %.0f m)  off-route=%.1f m%s\n",
-                  lat, lon, m.S, 100.0f * m.S / total, total, m.off,
-                  m.off > RA_OFF_ROUTE_LIMIT ? "  <-- OFF ROUTE" : "");
+    if (ROUTEAWARE_PROGRESS_LOGGING_ENABLED)
+    {
+        Serial.printf("[RouteAware] POS  lat=%.6f lon=%.6f  S=%.1f m (%.0f%% of %.0f m)  off-route=%.1f m%s\n",
+                      lat, lon, m.S, 100.0f * m.S / total, total, m.off,
+                      m.off > RA_OFF_ROUTE_LIMIT ? "  <-- OFF ROUTE" : "");
+    }
 
     ra_updateTrend();
 }
